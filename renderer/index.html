@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <title>Jarvis</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bar">
+    <i class="edge edge-l"></i>
+    <i class="edge edge-r"></i>
+
+    <section class="who">
+      <div class="orb" id="orb"><span class="core"></span></div>
+      <div class="id">
+        <strong>Jarvis</strong>
+        <span id="status">Pronto</span>
+      </div>
+    </section>
+
+    <section class="cmd">
+      <input id="cmd" type="text" placeholder="Diga ao Jarvis o que fazer" autocomplete="off" spellcheck="false">
+      <kbd>Ctrl+Alt+J</kbd>
+    </section>
+
+    <section class="sys">
+      <div class="meter"><span>CPU</span><i><b id="cpu-bar"></b></i><em id="cpu">--</em></div>
+      <div class="meter"><span>RAM</span><i><b id="ram-bar"></b></i><em id="ram">--</em></div>
+      <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
+    </section>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
