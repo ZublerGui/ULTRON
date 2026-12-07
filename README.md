@@ -1,4 +1,4 @@
-# Jarvis (barra no topo do Windows)
+# ULTRON (barra no topo do Windows)
 
 Protótipo de assistente: barra de vidro fixa no topo da tela, inicia com o Windows.
 Stack: Electron + HTML/CSS/JS puro.
