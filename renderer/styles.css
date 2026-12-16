@@ -349,6 +349,14 @@ html, body {
   text-shadow: none;
   box-shadow: inset 0 1px 0 #fff, 0 0 10px rgba(255, 255, 255, 0.25);
 }
+/* só o ícone (cofre, ao lado do nome): uma pastilha redonda */
+.dash-btn.icon-only {
+  flex: none;
+  width: 22px;
+  padding: 0;
+  justify-content: center;
+}
+.dash-btn.icon-only svg { stroke-linecap: round; stroke-linejoin: round; }
 
 @media (prefers-reduced-motion: reduce) {
   .eye, .eye-blades, .eye-pupil { animation: none; }

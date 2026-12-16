@@ -69,6 +69,14 @@ window.ultron.onDashboard((open) => {
   dashBtn.title = open ? 'Fechar painel' : 'Abrir painel';
 });
 
+/* ---- cofre de senhas: botão ao lado do nome ---- */
+const vaultBtn = $('vault-btn');
+vaultBtn.addEventListener('click', () => window.ultron.toggleVault());
+window.ultron.onVault((open) => {
+  vaultBtn.setAttribute('aria-pressed', String(open));
+  vaultBtn.title = open ? 'Fechar cofre de senhas' : 'Abrir cofre de senhas';
+});
+
 /* ---- Wallpaper Engine (Steam) ---- */
 $('wall-btn').addEventListener('click', async () => {
   const ok = await window.ultron.openWallpaper().catch(() => false);

@@ -1,6 +1,6 @@
 {
   "name": "ultron-bar",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "ULTRON: barra de assistente no topo do Windows",
   "main": "main.js",
   "scripts": {
@@ -25,6 +25,7 @@
       "appbar.js",
       "wallpaper.js",
       "dashboard/**",
+      "vault/**",
       "renderer/**",
       "assets/**",
       "!node_modules/koffi/build/koffi/!(win32_x64){,/**/*}",

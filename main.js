@@ -9,6 +9,7 @@ const fs = require('fs');
 const { ask } = require('./brain');
 const { attachAppBar } = require('./appbar');
 const { setupDashboard } = require('./dashboard');
+const { setupVault } = require('./vault');
 
 const APP_NAME = 'ULTRON';
 const BAR_HEIGHT = 36;                 // a barra de tarefas do Windows 11 tem 48
@@ -22,6 +23,7 @@ let win = null;
 let tray = null;
 let appBar = null;
 let dashboard = null;
+let vault = null;
 let latestStats = { cpu: 0, ram: 0 };
 
 function createWindow() {
@@ -131,6 +133,7 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Mostrar ou ocultar a barra', click: toggleBar },
     { label: 'Abrir painel', click: () => dashboard && dashboard.show() },
+    { label: 'Abrir cofre de senhas', click: () => vault && vault.show() },
     {
       label: 'Iniciar com o Windows',
       type: 'checkbox',
@@ -183,6 +186,11 @@ function main() {
     });
     ipcMain.handle('ultron:wallpaper', (e) => (win && e.sender === win.webContents) ? openWallpaperEngine() : false);
     ipcMain.on('ultron:dashboard-toggle', (e) => { if (win && e.sender === win.webContents) dashboard.toggle(); });
+    vault = setupVault({
+      icon: ICON,
+      onState: (open) => { if (win && !win.isDestroyed()) win.webContents.send('ultron:vault', open); }
+    });
+    ipcMain.on('ultron:vault-toggle', (e) => { if (win && e.sender === win.webContents) vault.toggle(); });
     createTray();
     startStats();
     setupAutostart();
@@ -192,6 +200,7 @@ function main() {
   app.on('will-quit', () => {
     globalShortcut.unregisterAll();
     if (appBar) appBar.remove();   // devolve o espaço do topo ao sair
+    if (vault) { vault.clearClip(); vault.lock(); }   // não deixa senha copiada nem chave na memória
   });
   // A barra vive na bandeja: fechar a janela não encerra o app.
   app.on('window-all-closed', (e) => e.preventDefault());

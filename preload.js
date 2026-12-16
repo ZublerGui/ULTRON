@@ -7,5 +7,7 @@ contextBridge.exposeInMainWorld('ultron', {
   onFocusInput: (cb) => ipcRenderer.on('ultron:focus-input', () => cb()),
   openWallpaper: () => ipcRenderer.invoke('ultron:wallpaper'),
   toggleDashboard: () => ipcRenderer.send('ultron:dashboard-toggle'),
-  onDashboard: (cb) => ipcRenderer.on('ultron:dashboard', (_e, open) => cb(open))
+  onDashboard: (cb) => ipcRenderer.on('ultron:dashboard', (_e, open) => cb(open)),
+  toggleVault: () => ipcRenderer.send('ultron:vault-toggle'),
+  onVault: (cb) => ipcRenderer.on('ultron:vault', (_e, open) => cb(open))
 });
