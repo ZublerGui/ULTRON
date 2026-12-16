@@ -2,40 +2,39 @@ const {
   app, BrowserWindow, Tray, Menu, nativeImage,
   screen, globalShortcut, ipcMain, nativeTheme
 } = require('electron');
+const { openWallpaperEngine } = require('./wallpaper');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const { ask } = require('./brain');
+const { attachAppBar } = require('./appbar');
+const { setupDashboard } = require('./dashboard');
 
+const APP_NAME = 'ULTRON';
 const BAR_HEIGHT = 36;                 // a barra de tarefas do Windows 11 tem 48
-const SHORTCUT = 'Control+Alt+J';      // foca o campo de comando de qualquer lugar
+const SHORTCUT = 'Control+Alt+U';      // foca o campo de comando de qualquer lugar
 const ICON = path.join(__dirname, 'assets', 'icon.png');
+
+app.setName(APP_NAME);
+if (process.platform === 'win32') app.setAppUserModelId('com.ultron.bar');
 
 let win = null;
 let tray = null;
-
-// Blur real do que está atrás da janela: só no Windows 11 22H2+ (build 22621).
-// Em versões antigas, ou com JARVIS_FALLBACK=1, usa o vidro simulado em CSS.
-function supportsAcrylic() {
-  if (process.platform !== 'win32') return false;
-  if (process.env.JARVIS_FALLBACK === '1') return false;
-  const build = parseInt(os.release().split('.')[2], 10);
-  return build >= 22621;
-}
-
-function placeBar() {
-  if (!win) return;
-  const { x, y, width } = screen.getPrimaryDisplay().bounds;
-  win.setBounds({ x, y, width, height: BAR_HEIGHT });
-}
+let appBar = null;
+let dashboard = null;
+let latestStats = { cpu: 0, ram: 0 };
 
 function createWindow() {
-  const acrylic = supportsAcrylic();
   nativeTheme.themeSource = 'dark';
 
+  // Janela realmente transparente: o vidro é todo desenhado no CSS.
+  // Não usamos o backgroundMaterial 'acrylic' do Windows: ele vira cinza
+  // sólido sempre que a janela perde o foco (ou seja, quase sempre numa
+  // barra) e, sem moldura, ainda pinta uma faixa extra embaixo.
   win = new BrowserWindow({
     ...screen.getPrimaryDisplay().bounds,
     height: BAR_HEIGHT,
+    title: APP_NAME,
     frame: false,
     show: false,
     resizable: false,
@@ -45,69 +44,103 @@ function createWindow() {
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false,
+    roundedCorners: false,
+    thickFrame: false,           // sem borda de redimensionar: a janela tem só a altura da barra
     alwaysOnTop: true,
-    transparent: !acrylic,
+    transparent: true,
     backgroundColor: '#00000000',
-    ...(acrylic ? { backgroundMaterial: 'acrylic' } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      backgroundThrottling: true,
+      spellcheck: false
     }
   });
 
   win.setAlwaysOnTop(true, 'screen-saver');
-  placeBar();
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), {
-    query: { mode: acrylic ? 'acrylic' : 'fallback' }
-  });
-  win.once('ready-to-show', () => win.show());
 
-  screen.on('display-metrics-changed', placeBar);
-  screen.on('display-added', placeBar);
-  screen.on('display-removed', placeBar);
+  // Reserva o topo da tela só para a barra (como a barra de tarefas faz embaixo).
+  appBar = attachAppBar(win, BAR_HEIGHT, {
+    // Jogo ou vídeo em tela cheia: a barra sai da frente e volta depois.
+    onFullscreen: (full) => full ? win.setAlwaysOnTop(false) : win.setAlwaysOnTop(true, 'screen-saver')
+  });
+
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.once('ready-to-show', () => win.showInactive());
+
+  const refresh = () => appBar.refresh();
+  // Mudança só da área útil é consequência da própria reserva: ignorar evita laço.
+  screen.on('display-metrics-changed', (_e, _d, changed) => {
+    if (changed.some((m) => m !== 'workArea')) refresh();
+  });
+  screen.on('display-added', refresh);
+  screen.on('display-removed', refresh);
+  // O painel acompanha qualquer mudança da área útil (barra, barra de tarefas, resolução).
+  screen.on('display-metrics-changed', () => dashboard && dashboard.fit());
 }
 
 function showAndFocus() {
   if (!win) return;
   win.show();
   win.focus();
-  win.webContents.send('jarvis:focus-input');
+  win.webContents.send('ultron:focus-input');
 }
 
+// Ocultar a barra também devolve o espaço do topo para as outras janelas.
 function toggleBar() {
   if (!win) return;
-  win.isVisible() ? win.hide() : win.show();
+  if (win.isVisible()) {
+    win.hide();
+    appBar.remove();
+  } else {
+    appBar.refresh();
+    win.showInactive();
+  }
 }
 
-// Liga o início com o Windows uma única vez (primeira execução do app instalado).
-// Depois disso, quem manda é o checkbox da bandeja.
+/* ---- iniciar com o Windows ----
+   Só no app instalado. A cada início regrava a entrada no registro apontando
+   para o executável atual (assim uma reinstalação nunca deixa a versão antiga
+   no boot). Se o usuário desligar pela bandeja, a escolha fica salva. */
+const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
+
+function readPrefs() {
+  try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')); } catch { return {}; }
+}
+
+function setAutostart(enabled) {
+  if (!app.isPackaged) return;
+  // A versão portable roda de uma pasta temporária: o boot precisa apontar para o .exe original.
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+  app.setLoginItemSettings({ openAtLogin: enabled, name: APP_NAME, path: exe });
+  fs.writeFileSync(prefsFile(), JSON.stringify({ ...readPrefs(), autostart: enabled }));
+}
+
 function setupAutostart() {
   if (!app.isPackaged) return;
-  const flag = path.join(app.getPath('userData'), 'autostart-configured');
-  if (!fs.existsSync(flag)) {
-    app.setLoginItemSettings({ openAtLogin: true });
-    fs.writeFileSync(flag, '1');
-  }
+  setAutostart(readPrefs().autostart !== false);
 }
 
 function createTray() {
   const icon = nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip('Jarvis');
+  tray.setToolTip(`${APP_NAME} v${app.getVersion()}`);
   tray.on('click', toggleBar);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Mostrar ou ocultar a barra', click: toggleBar },
+    { label: 'Abrir painel', click: () => dashboard && dashboard.show() },
     {
       label: 'Iniciar com o Windows',
       type: 'checkbox',
-      checked: app.getLoginItemSettings().openAtLogin,
+      checked: app.isPackaged && readPrefs().autostart !== false,
       enabled: app.isPackaged,
-      click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked })
+      click: (item) => setAutostart(item.checked)
     },
     { type: 'separator' },
-    { label: 'Sair do Jarvis', click: () => app.quit() }
+    { label: `Versão ${app.getVersion()}`, enabled: false },
+    { label: `Sair do ${APP_NAME}`, click: () => app.quit() }
   ]));
 }
 
@@ -130,7 +163,10 @@ function startStats() {
     prev = cur;
     const cpu = total > 0 ? Math.round(100 * (1 - idle / total)) : 0;
     const ram = Math.round(100 * (1 - os.freemem() / os.totalmem()));
-    if (win && !win.isDestroyed()) win.webContents.send('jarvis:stats', { cpu, ram });
+    latestStats = { cpu, ram };   // o painel lê daqui quando está aberto
+    // Barra oculta: não gasta IPC nem repintura.
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    win.webContents.send('ultron:stats', latestStats);
   }, 2000);
 }
 
@@ -138,15 +174,25 @@ function main() {
   app.on('second-instance', showAndFocus);
 
   app.whenReady().then(() => {
-    ipcMain.handle('jarvis:submit', (_e, text) => ask(String(text || '')));
+    ipcMain.handle('ultron:submit', (_e, text) => ask(String(text || '')));
     createWindow();
+    dashboard = setupDashboard({
+      icon: ICON,
+      getStats: () => latestStats,
+      onState: (open) => { if (win && !win.isDestroyed()) win.webContents.send('ultron:dashboard', open); }
+    });
+    ipcMain.handle('ultron:wallpaper', (e) => (win && e.sender === win.webContents) ? openWallpaperEngine() : false);
+    ipcMain.on('ultron:dashboard-toggle', (e) => { if (win && e.sender === win.webContents) dashboard.toggle(); });
     createTray();
     startStats();
     setupAutostart();
     globalShortcut.register(SHORTCUT, showAndFocus);
   });
 
-  app.on('will-quit', () => globalShortcut.unregisterAll());
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+    if (appBar) appBar.remove();   // devolve o espaço do topo ao sair
+  });
   // A barra vive na bandeja: fechar a janela não encerra o app.
   app.on('window-all-closed', (e) => e.preventDefault());
 }

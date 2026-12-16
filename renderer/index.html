@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
-  <title>Jarvis</title>
+  <title>ULTRON</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,19 +12,61 @@
     <i class="edge edge-r"></i>
 
     <section class="who">
-      <div class="orb" id="orb"><span class="core"></span></div>
+      <div class="eye" id="orb" aria-hidden="true">
+        <svg viewBox="0 0 32 32">
+          <defs>
+            <radialGradient id="iris" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff4a3d"/>
+              <stop offset="55%" stop-color="#e00d1b"/>
+              <stop offset="100%" stop-color="#6e0008"/>
+            </radialGradient>
+            <radialGradient id="shine" cx="34%" cy="26%" r="40%">
+              <stop offset="0%" stop-color="#fff" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="16" cy="16" r="15.2" class="eye-rim"/>
+          <circle cx="16" cy="16" r="14" fill="url(#iris)"/>
+          <circle cx="16" cy="16" r="8.6" class="eye-ring"/>
+          <g class="eye-blades">
+            <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z"/>
+            <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(90 16 16)"/>
+            <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(180 16 16)"/>
+            <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(270 16 16)"/>
+          </g>
+          <circle cx="16" cy="16" r="3.7" class="eye-pupil"/>
+          <circle cx="16" cy="16" r="14" fill="url(#shine)"/>
+        </svg>
+      </div>
       <div class="id">
-        <strong>Jarvis</strong>
+        <strong>ULTRON</strong>
         <span id="status">Pronto</span>
       </div>
     </section>
 
     <section class="cmd">
-      <input id="cmd" type="text" placeholder="Diga ao Jarvis o que fazer" autocomplete="off" spellcheck="false">
-      <kbd>Ctrl+Alt+J</kbd>
+      <input id="cmd" type="text" placeholder="Diga ao ULTRON o que fazer" autocomplete="off" spellcheck="false">
+      <kbd>Ctrl+Alt+U</kbd>
     </section>
 
     <section class="sys">
+      <button class="dash-btn" id="wall-btn" type="button" title="Abrir Wallpaper Engine">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"/>
+          <path d="M1.75 11.25L5.5 7.5L8.5 10.5L10.25 8.75L14.25 12.75"/>
+          <circle cx="10.75" cy="5.75" r="1.1"/>
+        </svg>
+        <span>Wallpaper</span>
+      </button>
+      <button class="dash-btn" id="dash-btn" type="button" aria-pressed="false" title="Abrir painel">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="1.75" y="1.75" width="5.5" height="7" rx="1.5"/>
+          <rect x="8.75" y="1.75" width="5.5" height="4" rx="1.5"/>
+          <rect x="8.75" y="7.25" width="5.5" height="7" rx="1.5"/>
+          <rect x="1.75" y="10.25" width="5.5" height="4" rx="1.5"/>
+        </svg>
+        <span>Painel</span>
+      </button>
       <div class="meter"><span>CPU</span><i><b id="cpu-bar"></b></i><em id="cpu">--</em></div>
       <div class="meter"><span>RAM</span><i><b id="ram-bar"></b></i><em id="ram">--</em></div>
       <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>

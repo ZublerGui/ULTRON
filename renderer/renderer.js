@@ -1,37 +1,42 @@
 const $ = (id) => document.getElementById(id);
 
-// O main diz se a janela está com acrylic ou com o vidro simulado.
-document.documentElement.dataset.mode =
-  new URLSearchParams(location.search).get('mode') || 'acrylic';
-
-/* ---- relógio ---- */
+/* ---- relógio: atualiza só na virada do minuto ---- */
+const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' });
 
 function tick() {
   const now = new Date();
-  $('time').textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  $('time').textContent = timeFmt.format(now);
   $('date').textContent = dateFmt.format(now).replace(/\./g, '').replace(' de ', ' ');
+  setTimeout(tick, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
 }
 tick();
-setInterval(tick, 1000);
 
 /* ---- CPU e RAM ---- */
-window.jarvis.onStats(({ cpu, ram }) => {
-  $('cpu').textContent = cpu + '%';
-  $('ram').textContent = ram + '%';
-  $('cpu-bar').style.width = cpu + '%';
-  $('ram-bar').style.width = ram + '%';
+const meters = {
+  cpu: [$('cpu'), $('cpu-bar')],
+  ram: [$('ram'), $('ram-bar')]
+};
+
+window.ultron.onStats((stats) => {
+  for (const key in meters) {
+    const [label, bar] = meters[key];
+    label.textContent = stats[key] + '%';
+    // scaleX não força novo layout da barra, só composição
+    bar.style.transform = `scaleX(${stats[key] / 100})`;
+  }
 });
 
 /* ---- comando ---- */
 const input = $('cmd');
 const orb = $('orb');
+const status = $('status');
 let statusTimer = null;
 
 function setStatus(text, ms) {
-  $('status').textContent = text;
+  status.textContent = text;
   clearTimeout(statusTimer);
-  if (ms) statusTimer = setTimeout(() => ($('status').textContent = 'Pronto'), ms);
+  if (ms) statusTimer = setTimeout(() => (status.textContent = 'Pronto'), ms);
 }
 
 input.addEventListener('keydown', async (e) => {
@@ -45,7 +50,7 @@ input.addEventListener('keydown', async (e) => {
   orb.dataset.state = 'busy';
   setStatus('Pensando…');
   try {
-    const res = await window.jarvis.submit(text);
+    const res = await window.ultron.submit(text);
     setStatus(res.message, 4000);
   } catch {
     setStatus('Algo deu errado', 4000);
@@ -54,4 +59,18 @@ input.addEventListener('keydown', async (e) => {
   }
 });
 
-window.jarvis.onFocusInput(() => input.focus());
+window.ultron.onFocusInput(() => input.focus());
+
+/* ---- painel: só abre por aqui (ou pela bandeja) ---- */
+const dashBtn = $('dash-btn');
+dashBtn.addEventListener('click', () => window.ultron.toggleDashboard());
+window.ultron.onDashboard((open) => {
+  dashBtn.setAttribute('aria-pressed', String(open));
+  dashBtn.title = open ? 'Fechar painel' : 'Abrir painel';
+});
+
+/* ---- Wallpaper Engine (Steam) ---- */
+$('wall-btn').addEventListener('click', async () => {
+  const ok = await window.ultron.openWallpaper().catch(() => false);
+  if (!ok) setStatus('Wallpaper Engine não encontrado', 4000);
+});
