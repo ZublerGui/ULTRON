@@ -95,14 +95,14 @@ function buildThemeMenu() {
     item.className = 'theme-item';
     item.setAttribute('role', 'menuitemradio');
     item.dataset.themeId = t.id;
-    const dot = document.createElement('i');
-    dot.className = 'swatch';
-    // regra 60-30-10 do próprio tema numa bolinha
-    const [a, b, c] = t.swatch;
-    dot.style.background = `conic-gradient(${a} 0 60%, ${b} 0 90%, ${c} 0)`;
+    // o emblema do próprio tema (o mesmo SVG da imagem ao lado do nome), parado
+    const emblem = document.createElement('span');
+    emblem.className = 'theme-item-emblem';
+    emblem.setAttribute('aria-hidden', 'true');
+    emblem.innerHTML = t.emblem;
     const label = document.createElement('span');
     label.textContent = t.name;
-    item.append(dot, label);
+    item.append(emblem, label);
     item.addEventListener('click', () => {
       window.ULTRON_THEME.set(t.id);
       closeThemeMenu(true);

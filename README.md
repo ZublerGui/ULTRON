@@ -102,13 +102,12 @@ Tudo fica em `renderer/themes/themes.js`: cada tema é um objeto da lista
 `ULTRON_THEMES`. Copie um dos que existem para o fim da lista e troque:
 
 1. `id` (minúsculas, números e hífen; é o que fica salvo) e `name` (aparece no seletor).
-2. `swatch`: as três cores da regra 60-30-10 (base, destaque, acento), para a bolinha do seletor.
-3. `emblem`: o SVG da imagem ao lado do nome (também vira o ícone do botão Tema), com `viewBox="0 0 32 32"`. Coloque
+2. `emblem`: o SVG da imagem ao lado do nome (também vira o ícone do botão Tema e o da pastilha do tema no seletor), com `viewBox="0 0 32 32"`. Coloque
    `class="emblem-spin"` no grupo que deve girar (mesma animação e velocidade de
    todos os temas). Use atributos (`fill`, `stroke`...), não `style=""` (o CSP bloqueia),
    e prefixe os `id` internos (`<defs>`) com algo do tema para não colidir.
    Desenhe a arte você mesmo: não embuta imagens de terceiros, o app é distribuído.
-4. `bar`: os acentos da barra. A lista completa, com o valor neutro de cada uma,
+3. `bar`: os acentos da barra. A lista completa, com o valor neutro de cada uma,
    está no `:root` de `renderer/styles.css`. Um tema normalmente só traz `--primary`,
    `--secondary`, `--tint` (brilho fraco atrás da imagem), `--name`, `--glow`,
    `--glow-strong`, `--line`, `--focus`, `--ctl-icon`, `--ctl-border`,
@@ -116,7 +115,7 @@ Tudo fica em `renderer/themes/themes.js`: cada tema é um objeto da lista
    `--field-border` e `--meter-*`. Não mude o vidro (`--smoke-*`) nem o texto
    (`--text`, `--muted`): eles são iguais em todos os temas para a barra continuar
    transparente e legível.
-5. `panel`: variáveis do Painel e do Cofre (`--theme-glow`, `--theme-glow-strong`,
+4. `panel`: variáveis do Painel e do Cofre (`--theme-glow`, `--theme-glow-strong`,
    `--theme-name`, `--theme-bg-1`, `--theme-bg-2`, `--theme-line`; base no `:root` de
    `renderer/dashboard/dashboard.css`).
 

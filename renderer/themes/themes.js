@@ -2,10 +2,10 @@
 //
 //   id      identificador salvo nas preferências (minúsculas, números e hífen)
 //   name    nome mostrado no seletor
-//   swatch  [60%, 30%, 10%]: as três cores da regra 60-30-10, para a bolinha do seletor
-//   emblem  SVG da imagem ao lado do nome e do ícone do botão Tema (viewBox 0 0 32 32).
+//   emblem  SVG da imagem ao lado do nome, do ícone do botão Tema e da pastilha do
+//           tema no seletor (viewBox 0 0 32 32).
 //           O que tiver a classe "emblem-spin" gira com a mesma animação em todos
-//           os temas (no botão Tema fica parado). Use só
+//           os temas (no botão Tema e no seletor fica parado). Use só
 //           atributos (fill, stroke...): o CSP das páginas bloqueia style="".
 //   bar     variáveis CSS da barra (a lista completa, com o visual neutro de base,
 //           fica no :root de renderer/styles.css). A barra é vidro neutro: o tema
@@ -19,7 +19,6 @@ window.ULTRON_THEMES = [
     id: 'sharingan',
     name: 'Sharingan',
     // 60% preto, 30% vermelho, 10% laranja
-    swatch: ['#070707', '#e00d1b', '#ff7a1a'],
     // Mangekyō Sharingan do Obito (desenho próprio): pupila preta, íris vermelha
     // aparecendo em volta dela, um anel preto fino e três lâminas curvas em
     // cata-vento que nascem do anel e afinam até a ponta, perto da borda da íris.
@@ -83,7 +82,6 @@ window.ULTRON_THEMES = [
     id: 'dharmachakra',
     name: 'Dharmachakra',
     // 60% branco, 30% amarelo, 10% azul
-    swatch: ['#fafaf7', '#ffc800', '#1f63e0'],
     // Roda de oito raios com alças nas pontas (desenho próprio): primeiro o
     // contorno preto de tudo, depois o amarelo por cima, assim as junções ficam limpas.
     // Os traços pretos são grossos de propósito: na barra a roda tem ~26 px e um

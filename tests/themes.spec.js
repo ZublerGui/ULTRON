@@ -157,6 +157,49 @@ async function expectThemeButtonEmblem(bar, theme) {
   expect(info.anims, 'o emblema do botão Tema fica parado').toBe(0);
 }
 
+// Seletor aberto: cada pastilha mostra o emblema do próprio tema (o mesmo SVG da
+// imagem ao lado do nome, só ele, parado e inteiro dentro da pastilha) e o nome ao
+// lado; nada de bolinha de cor. O destaque fica só na pastilha do tema ativo.
+async function expectMenuEmblems(bar, active) {
+  const items = bar.locator('#theme-menu .theme-item');
+  await expect(items).toHaveCount(2);
+  for (const id of ['sharingan', 'dharmachakra']) {
+    const item = bar.locator(`#theme-menu [data-theme-id="${id}"]`);
+    await expect(item.locator('svg')).toHaveCount(1);
+    await expect(item.locator(`.theme-item-emblem svg[data-emblem="${id}"]`)).toBeVisible();
+    await expect(item.locator('.swatch')).toHaveCount(0);
+    await expect(item).toHaveAttribute('aria-checked', String(id === active));
+    const info = await item.evaluate((it) => {
+      const e = it.querySelector('.theme-item-emblem');
+      const r = e.getBoundingClientRect();
+      const ir = it.getBoundingClientRect();
+      const label = it.querySelector('span:last-child').getBoundingClientRect();
+      return {
+        w: r.width, h: r.height,
+        inside: r.top >= ir.top && r.bottom <= ir.bottom && r.left >= ir.left,
+        beforeLabel: r.right <= label.left,
+        html: e.innerHTML.trim(),
+        anims: e.getAnimations({ subtree: true }).length
+      };
+    });
+    expect(info.w).toBe(15);
+    expect(info.h).toBe(15);
+    expect(info.inside).toBe(true);
+    expect(info.beforeLabel, 'emblema à esquerda do nome').toBe(true);
+    expect(info.anims, 'o emblema da pastilha fica parado').toBe(0);
+    // o mesmo desenho do tema (themes.js)
+    const want = await bar.evaluate((t) => {
+      const box = document.createElement('div');
+      box.innerHTML = window.ULTRON_THEMES.find((x) => x.id === t).emblem;
+      return box.innerHTML.trim();
+    }, id);
+    expect(info.html).toBe(want);
+  }
+  const bg = (id) => bar.locator(`#theme-menu [data-theme-id="${id}"]`).evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(await bg(active)).toContain('linear-gradient');
+  expect(await bg(active === 'sharingan' ? 'dharmachakra' : 'sharingan')).toBe('none');
+}
+
 // Close do emblema ampliado (320 px), no Painel (a barra só tem 36 px de altura),
 // parado e sobre fundo escuro.
 async function shootEmblem(page, theme) {
@@ -279,6 +322,7 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
     await bar.locator('#theme-btn').click();
     await expect(bar.locator('#theme-menu .theme-item')).toHaveText(['Sharingan', 'Dharmachakra']);
     await expect(bar.locator('#theme-menu [data-theme-id="sharingan"]')).toHaveAttribute('aria-checked', 'true');
+    await expectMenuEmblems(bar, 'sharingan');
     // o seletor sai à esquerda do botão Tema, sem cobrir o Cofre nem o campo
     {
       const menu = await rect(bar, '#theme-menu');
@@ -309,6 +353,18 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
     await expectNeutralGlass(bar);
     await expectButtonAccents(bar, 'dharmachakra');
     await shoot(bar, 'dharmachakra');
+    // o seletor com o Dharmachakra ativo: os mesmos emblemas, destaque na outra pastilha
+    await bar.locator('#theme-btn').click();
+    await expectMenuEmblems(bar, 'dharmachakra');
+    await bar.waitForTimeout(250);
+    await backdrop(bar, WALLPAPERS.escuro);
+    {
+      const box = await bar.locator('.cmd').boundingBox();
+      await bar.screenshot({ path: path.join(SHOTS, 'barra-seletor-de-temas-dharmachakra.png'), clip: { x: 0, y: 0, width: box.x + 120, height: 36 } });
+    }
+    await backdrop(bar, null);
+    await bar.keyboard.press('Escape');
+    await expect(bar.locator('#theme-menu')).toBeHidden();
 
     // o Painel aberto agora também pega o tema (imagem e cores do cabeçalho)
     const [dash] = await Promise.all([app.waitForEvent('window'), bar.locator('#dash-btn').click()]);
