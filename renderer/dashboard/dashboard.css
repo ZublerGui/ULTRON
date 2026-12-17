@@ -30,6 +30,16 @@
   --glass-edge:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+
+  /* Tema (escolhido na barra; vem da chave "panel" em renderer/themes/themes.js).
+     O fundo continua escuro para os gráficos; o tema traz a imagem e as cores
+     do cabeçalho e do brilho de fundo. Base neutra: */
+  --theme-glow: rgba(255, 255, 255, 0.22);
+  --theme-glow-strong: rgba(255, 255, 255, 0.45);
+  --theme-name: linear-gradient(90deg, #fff 0%, #e4e7eb 55%, #b4bac2 100%);
+  --theme-bg-1: rgba(255, 255, 255, 0.05);
+  --theme-bg-2: rgba(255, 255, 255, 0.03);
+  --theme-line: rgba(255, 255, 255, 0.12);
 }
 
 /* tons da rosca, do mais claro ao mais escuro */
@@ -52,8 +62,8 @@ html, body {
   font: 12.5px/1.35 var(--font-ui);
   background:
     url('../glass-noise.svg'),
-    radial-gradient(1100px 520px at 8% -14%, rgba(255, 40, 60, 0.11), transparent 70%),
-    radial-gradient(900px 600px at 100% 110%, rgba(91, 120, 255, 0.08), transparent 70%),
+    radial-gradient(1100px 520px at 8% -14%, var(--theme-bg-1), transparent 70%),
+    radial-gradient(900px 600px at 100% 110%, var(--theme-bg-2), transparent 70%),
     radial-gradient(700px 420px at 60% 40%, rgba(255, 176, 46, 0.03), transparent 70%),
     var(--bg);
   user-select: none;
@@ -120,7 +130,7 @@ ul { margin: 0; padding: 0; list-style: none; }
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
     inset 0 2px 0 rgba(255, 255, 255, 0.06),
     inset 0 -1px 0 rgba(0, 0, 0, 0.55),
-    inset 0 -2px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -2px 0 var(--theme-line),
     inset 0 0 26px rgba(255, 255, 255, 0.03),
     0 14px 34px -16px rgba(0, 0, 0, 0.8);
 }
@@ -171,14 +181,15 @@ ul { margin: 0; padding: 0; list-style: none; }
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  filter: drop-shadow(0 0 8px rgba(255, 30, 45, 0.55));
+  filter: drop-shadow(0 0 8px var(--theme-glow));
   animation: eye-glow 3.6s ease-in-out infinite;
 }
 .eye svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .eye-rim { fill: #050505; stroke: rgba(255, 255, 255, 0.14); stroke-width: 0.6; }
 .eye-ring { fill: none; stroke: #0a0000; stroke-width: 0.9; opacity: 0.85; }
-.eye-blades {
-  fill: #050000;
+.eye-blades { fill: #050000; }
+/* a parte que gira, em qualquer tema */
+.emblem-spin {
   transform-origin: 16px 16px;
   animation: eye-spin 4.5s cubic-bezier(0.6, 0.05, 0.3, 1) infinite;
 }
@@ -187,16 +198,16 @@ ul { margin: 0; padding: 0; list-style: none; }
   transform-origin: 16px 16px;
   animation: eye-pupil 3.6s ease-in-out infinite;
 }
-.eye:hover .eye-blades { animation-duration: 1.2s; }
+.eye:hover .emblem-spin { animation-duration: 1.2s; }
 @keyframes eye-spin { to { transform: rotate(360deg); } }
 @keyframes eye-pupil { 50% { transform: scale(0.78); } }
-@keyframes eye-glow { 50% { filter: drop-shadow(0 0 13px rgba(255, 30, 45, 0.85)); } }
+@keyframes eye-glow { 50% { filter: drop-shadow(0 0 13px var(--theme-glow-strong)); } }
 
 .brand-id { display: flex; flex-direction: column; gap: 2px; }
 .brand-id strong {
   font: 600 13px/1 var(--font-num);
   letter-spacing: 0.22em;
-  background: linear-gradient(90deg, #fff 0%, #ffd2d5 45%, var(--red) 100%);
+  background: var(--theme-name);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1074,6 +1085,6 @@ dialog label.check {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .eye, .eye-blades, .eye-pupil, .skel i, .icon-btn.spin .ico { animation: none; }
+  .eye, .emblem-spin, .eye-pupil, .skel i, .icon-btn.spin .ico { animation: none; }
   .ring-bar, .donut-seg, .hm, .pill .track i { transition: none; }
 }

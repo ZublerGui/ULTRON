@@ -11,3 +11,10 @@ contextBridge.exposeInMainWorld('ultron', {
   toggleVault: () => ipcRenderer.send('ultron:vault-toggle'),
   onVault: (cb) => ipcRenderer.on('ultron:vault', (_e, open) => cb(open))
 });
+
+// Tema: o salvo chega antes de a página desenhar (evita piscar o tema errado).
+contextBridge.exposeInMainWorld('ultronTheme', {
+  initial: ipcRenderer.sendSync('ultron:theme-get'),
+  set: (id) => ipcRenderer.send('ultron:theme-set', String(id)),
+  onChange: (cb) => ipcRenderer.on('ultron:theme', (_e, id) => cb(id))
+});

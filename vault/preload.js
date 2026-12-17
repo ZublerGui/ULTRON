@@ -19,3 +19,9 @@ contextBridge.exposeInMainWorld('vault', {
   close: () => ipcRenderer.send('vault:close'),
   onLocked: (cb) => ipcRenderer.on('vault:locked', () => cb())
 });
+
+// Tema escolhido na barra (só leitura aqui): o salvo e as trocas ao vivo.
+contextBridge.exposeInMainWorld('ultronTheme', {
+  initial: ipcRenderer.sendSync('ultron:theme-get'),
+  onChange: (cb) => ipcRenderer.on('ultron:theme', (_e, id) => cb(id))
+});

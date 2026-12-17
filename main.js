@@ -112,12 +112,16 @@ function readPrefs() {
   try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')); } catch { return {}; }
 }
 
+function writePrefs(patch) {
+  fs.writeFileSync(prefsFile(), JSON.stringify({ ...readPrefs(), ...patch }));
+}
+
 function setAutostart(enabled) {
   if (!app.isPackaged) return;
   // A versão portable roda de uma pasta temporária: o boot precisa apontar para o .exe original.
   const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
   app.setLoginItemSettings({ openAtLogin: enabled, name: APP_NAME, path: exe });
-  fs.writeFileSync(prefsFile(), JSON.stringify({ ...readPrefs(), autostart: enabled }));
+  writePrefs({ autostart: enabled });
 }
 
 function setupAutostart() {
@@ -145,6 +149,23 @@ function createTray() {
     { label: `Versão ${app.getVersion()}`, enabled: false },
     { label: `Sair do ${APP_NAME}`, click: () => app.quit() }
   ]));
+}
+
+/* ---- tema ----
+   As janelas leem o tema salvo no preload (síncrono, antes de desenhar). Só a
+   barra troca; a troca vai para prefs.json e para todas as janelas abertas.
+   Quais temas existem é coisa do renderer (renderer/themes/themes.js): aqui só
+   se guarda o id, e um id desconhecido cai no tema padrão. */
+function setupTheme() {
+  ipcMain.on('ultron:theme-get', (e) => { e.returnValue = String(readPrefs().theme || ''); });
+  ipcMain.on('ultron:theme-set', (e, id) => {
+    if (!win || e.sender !== win.webContents) return;
+    if (typeof id !== 'string' || !/^[a-z0-9-]{1,40}$/.test(id)) return;
+    try { writePrefs({ theme: id }); } catch {}
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) w.webContents.send('ultron:theme', id);
+    }
+  });
 }
 
 // CPU e RAM para o canto direito da barra
@@ -178,6 +199,7 @@ function main() {
 
   app.whenReady().then(() => {
     ipcMain.handle('ultron:submit', (_e, text) => ask(String(text || '')));
+    setupTheme();
     createWindow();
     dashboard = setupDashboard({
       icon: ICON,

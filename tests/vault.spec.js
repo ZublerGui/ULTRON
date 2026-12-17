@@ -68,8 +68,8 @@ test('cofre: abrir pelo botão, criar, editar, buscar, excluir e gravar criptogr
   try {
     const bar = await app.firstWindow();
     await expect(bar.locator('#vault-btn')).toBeVisible();
-    // o botão fica ao lado do nome ULTRON
-    expect(await bar.locator('.who #vault-btn').count()).toBe(1);
+    // o botão fica junto de Wallpaper e Painel, à direita
+    expect(await bar.locator('.sys #vault-btn').count()).toBe(1);
 
     /* ---- abrir pelo botão e criar o cofre ---- */
     let v = await openVault(bar);

@@ -71,6 +71,44 @@ só nasce quando você clica, e fecha pelo mesmo botão, pelo X ou pela tecla Es
 Configurações, marcações e tarefas ficam em `%APPDATA%\ULTRON\dashboard.json`.
 Código: `dashboard/` (processo principal) e `renderer/dashboard/` (interface).
 
+## Temas
+O botão redondo logo depois do nome ULTRON abre o seletor: uma fileira de pastilhas,
+uma por tema, que sai do próprio botão (na altura da barra). Clique no tema para
+trocar; Esc, clicar fora ou trocar de janela fecha o seletor. O tema escolhido fica
+salvo em `%APPDATA%\ULTRON\prefs.json` (chave `theme`) e volta ao reabrir o app.
+Ele vale para a barra inteira e, no Painel e no Cofre, para a imagem, o nome e as
+cores do cabeçalho e do brilho de fundo (o corpo deles continua escuro por causa dos gráficos).
+
+O visual de base da barra é neutro (vidro fumê, branco e cinza); as cores vivas vêm
+do tema. Temas que vêm com o app:
+- **Sharingan**: 60% preto, 30% vermelho, 10% laranja.
+- **Dharmachakra**: 60% branco, 30% amarelo, 10% azul (roda de oito raios com alças,
+  desenho próprio em SVG).
+
+### Adicionar um tema novo
+Tudo fica em `renderer/themes/themes.js`: cada tema é um objeto da lista
+`ULTRON_THEMES`. Copie um dos que existem para o fim da lista e troque:
+
+1. `id` (minúsculas, números e hífen; é o que fica salvo) e `name` (aparece no seletor).
+2. `swatch`: as três cores da regra 60-30-10 (base, destaque, acento), para a bolinha do seletor.
+3. `emblem`: o SVG da imagem ao lado do nome, com `viewBox="0 0 32 32"`. Coloque
+   `class="emblem-spin"` no grupo que deve girar (mesma animação e velocidade de
+   todos os temas). Use atributos (`fill`, `stroke`...), não `style=""` (o CSP bloqueia),
+   e prefixe os `id` internos (`<defs>`) com algo do tema para não colidir.
+   Desenhe a arte você mesmo: não embuta imagens de terceiros, o app é distribuído.
+4. `bar`: variáveis CSS da barra. A lista completa, com o valor neutro de cada uma,
+   está no `:root` de `renderer/styles.css` (`--text`, `--muted`, `--smoke-top`,
+   `--smoke-bottom`, `--primary`, `--secondary`, `--name`, `--glow`, `--line`,
+   `--ctl-*` dos botões, `--field-*` do campo de comando, `--meter-*` de CPU/RAM,
+   `--menu-bg`...). Só precisa pôr as que mudam.
+5. `panel`: variáveis do Painel e do Cofre (`--theme-glow`, `--theme-glow-strong`,
+   `--theme-name`, `--theme-bg-1`, `--theme-bg-2`, `--theme-line`; base no `:root` de
+   `renderer/dashboard/dashboard.css`).
+
+Não precisa mexer em mais nada: o seletor se monta sozinho a partir da lista. O primeiro
+tema da lista é o padrão. Em tema claro, ajuste `--text`, `--muted`, `--legible` e
+`--scrim` para manter o texto legível. Rode `npm run dist:win` e `npm run test:e2e`.
+
 ## Atalhos
 - Ctrl+Alt+U: foca o campo de comando
 - Ícone da bandeja: mostrar/ocultar, iniciar com o Windows, sair

@@ -82,3 +82,74 @@ $('wall-btn').addEventListener('click', async () => {
   const ok = await window.ultron.openWallpaper().catch(() => false);
   if (!ok) setStatus('Wallpaper Engine não encontrado', 4000);
 });
+
+/* ---- temas: botão ao lado do nome abre um seletor com todos os temas ---- */
+const themeBtn = $('theme-btn');
+const themeMenu = $('theme-menu');
+
+function buildThemeMenu() {
+  themeMenu.textContent = '';
+  for (const t of window.ULTRON_THEME.list) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'theme-item';
+    item.setAttribute('role', 'menuitemradio');
+    item.dataset.themeId = t.id;
+    const dot = document.createElement('i');
+    dot.className = 'swatch';
+    // regra 60-30-10 do próprio tema numa bolinha
+    const [a, b, c] = t.swatch;
+    dot.style.background = `conic-gradient(${a} 0 60%, ${b} 0 90%, ${c} 0)`;
+    const label = document.createElement('span');
+    label.textContent = t.name;
+    item.append(dot, label);
+    item.addEventListener('click', () => {
+      window.ULTRON_THEME.set(t.id);
+      closeThemeMenu(true);
+    });
+    themeMenu.append(item);
+  }
+  markTheme();
+}
+
+function markTheme() {
+  for (const item of themeMenu.children) {
+    item.setAttribute('aria-checked', String(item.dataset.themeId === window.ULTRON_THEME.current));
+  }
+}
+
+function openThemeMenu() {
+  // o menu aparece logo à direita do botão, centrado na altura da barra
+  const who = themeBtn.closest('.who').getBoundingClientRect();
+  themeMenu.style.left = `${themeBtn.getBoundingClientRect().right - who.left + 8}px`;
+  themeMenu.hidden = false;
+  themeBtn.setAttribute('aria-expanded', 'true');
+  const sel = themeMenu.querySelector('[aria-checked="true"]') || themeMenu.firstElementChild;
+  if (sel) sel.focus({ preventScroll: true });
+}
+
+function closeThemeMenu(focusBtn) {
+  if (themeMenu.hidden) return;
+  themeMenu.hidden = true;
+  themeBtn.setAttribute('aria-expanded', 'false');
+  if (focusBtn) themeBtn.focus({ preventScroll: true });
+}
+
+themeBtn.addEventListener('click', () => (themeMenu.hidden ? openThemeMenu() : closeThemeMenu()));
+themeMenu.addEventListener('keydown', (e) => {
+  const items = [...themeMenu.children];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') items[(i + 1) % items.length].focus();
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') items[(i - 1 + items.length) % items.length].focus();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!themeMenu.contains(e.target) && !themeBtn.contains(e.target)) closeThemeMenu();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !themeMenu.hidden) closeThemeMenu(true);
+});
+window.addEventListener('blur', () => closeThemeMenu());
+document.addEventListener('ultron:theme', markTheme);
+buildThemeMenu();

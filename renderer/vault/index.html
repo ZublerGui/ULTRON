@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-surface="panel">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
@@ -15,32 +15,7 @@
       <i class="edge edge-r"></i>
 
       <div class="brand">
-        <div class="eye" aria-hidden="true">
-          <svg viewBox="0 0 32 32">
-            <defs>
-              <radialGradient id="iris" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#ff4a3d"/>
-                <stop offset="55%" stop-color="#e00d1b"/>
-                <stop offset="100%" stop-color="#6e0008"/>
-              </radialGradient>
-              <radialGradient id="shine" cx="34%" cy="26%" r="40%">
-                <stop offset="0%" stop-color="#fff" stop-opacity="0.55"/>
-                <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
-              </radialGradient>
-            </defs>
-            <circle cx="16" cy="16" r="15.2" class="eye-rim"/>
-            <circle cx="16" cy="16" r="14" fill="url(#iris)"/>
-            <circle cx="16" cy="16" r="8.6" class="eye-ring"/>
-            <g class="eye-blades">
-              <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z"/>
-              <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(90 16 16)"/>
-              <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(180 16 16)"/>
-              <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(270 16 16)"/>
-            </g>
-            <circle cx="16" cy="16" r="3.7" class="eye-pupil"/>
-            <circle cx="16" cy="16" r="14" fill="url(#shine)"/>
-          </svg>
-        </div>
+        <div class="eye" aria-hidden="true"></div>
         <div class="brand-id">
           <strong>ULTRON</strong>
           <span>Cofre de senhas</span>
@@ -106,6 +81,8 @@
 
   <div class="toast" id="toast" role="status"></div>
 
+  <script src="../themes/themes.js"></script>
+  <script src="../themes/theme.js"></script>
   <script src="../dashboard/icons.js"></script>
   <script src="vault.js"></script>
 </body>
