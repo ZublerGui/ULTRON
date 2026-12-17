@@ -311,6 +311,12 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
     /* ---- tema padrão: Sharingan ---- */
     await expect(bar.locator('html')).toHaveAttribute('data-theme', 'sharingan');
     await expect(bar.locator('#orb svg[data-emblem="sharingan"]')).toHaveCount(1);
+    // a imagem do dono vetorizada: disco e pupila vermelhos parados, o caminho
+    // preto (lâminas e anéis) girando
+    expect(await bar.locator('#orb svg[data-emblem="sharingan"]').evaluate((svg) => ({
+      circles: [...svg.querySelectorAll(':scope > circle')].map((c) => [c.getAttribute('r'), c.getAttribute('fill')]),
+      spin: [...svg.querySelectorAll('.emblem-spin > *')].map((e) => [e.tagName, e.getAttribute('fill')])
+    }))).toEqual({ circles: [['15.5', '#fd0102'], ['3.15', '#fd0102']], spin: [['path', '#000']] });
     expect(await cssVar(bar, '--primary')).toBe('#ff2a36');
     expect(await cssVar(bar, '--secondary')).toBe('#ff7a1a');
     await expectSpinning(bar);

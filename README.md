@@ -92,8 +92,8 @@ e halo escuro, legível sobre fundo claro ou escuro. O tema é só uma pitada de
 nome ULTRON, a imagem e o brilho dela, o fio de luz embaixo, o ícone, a borda, o hover
 e o estado ligado dos botões (Tema, Cofre, Wallpaper, Painel), o foco do campo e as
 barrinhas de CPU/RAM. Temas que vêm com o app:
-- **Sharingan**: 60% preto, 30% vermelho, 10% laranja (Mangekyō Sharingan do Obito:
-  três lâminas curvas em cata-vento presas a um anel em volta da pupila, desenho próprio em SVG).
+- **Sharingan**: 60% preto, 30% vermelho, 10% laranja (imagem escolhida pelo dono, vetorizada
+  em SVG: disco vermelho, pupila vermelha com anel preto, três lâminas pretas e anel fino).
 - **Dharmachakra**: 60% branco, 30% amarelo, 10% azul (roda de oito raios com alças,
   desenho próprio em SVG).
 
