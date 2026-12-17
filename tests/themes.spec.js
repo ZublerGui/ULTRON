@@ -5,7 +5,7 @@
 // restaurada depois, como em packaged.spec.js.
 //
 // Screenshots da barra em cada tema, sobre um wallpaper claro e um escuro (a barra
-// é vidro), vão para screenshots/ na raiz do projeto (ignorada pelo git) ou para a
+// é vidro), e um close de cada emblema ampliado vão para screenshots/ na raiz do projeto (ignorada pelo git) ou para a
 // pasta em ULTRON_SHOTS.
 const { test, expect, _electron: electron } = require('@playwright/test');
 const { execFileSync } = require('child_process');
@@ -114,7 +114,9 @@ async function expectButtonAccents(bar, theme) {
   await bar.mouse.move(0, 0);
   for (const sel of BUTTONS) {
     const btn = bar.locator(sel);
-    await expect(btn.locator('svg')).toHaveCSS('color', want.icon);
+    // o Tema mostra o emblema do tema (cores próprias); os outros, o ícone de linha
+    if (sel === '#theme-btn') await expectThemeButtonEmblem(bar, theme);
+    else await expect(btn.locator(':scope > svg')).toHaveCSS('color', want.icon);
     await expect(btn).toHaveCSS('border-top-color', want.border);
     await btn.hover();
     await expect(btn).toHaveCSS('border-top-color', want.hover);
@@ -123,11 +125,56 @@ async function expectButtonAccents(bar, theme) {
   // ligado: o seletor de temas aberto deixa o botão Tema no estado ativo do tema
   await bar.locator('#theme-btn').click();
   await expect(bar.locator('#theme-btn')).toHaveAttribute('aria-expanded', 'true');
-  await expect(bar.locator('#theme-btn svg')).toHaveCSS('color', want.onIcon);
+  await expectThemeButtonEmblem(bar, theme);
   const onBg = await bar.locator('#theme-btn').evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(onBg).toContain('linear-gradient');
   await bar.keyboard.press('Escape');
   await expect(bar.locator('#theme-menu')).toBeHidden();
+  // ícone de linha no estado ligado (Painel marcado à força só para ler a cor)
+  await bar.locator('#dash-btn').evaluate((el) => el.setAttribute('aria-pressed', 'true'));
+  await expect(bar.locator('#dash-btn > svg')).toHaveCSS('color', want.onIcon);
+  await bar.locator('#dash-btn').evaluate((el) => el.setAttribute('aria-pressed', 'false'));
+}
+
+// Botão Tema: o emblema do tema ativo (só ele, nenhum outro), parado e do tamanho
+// de um ícone, inteiro dentro do botão.
+async function expectThemeButtonEmblem(bar, theme) {
+  const btn = bar.locator('#theme-btn');
+  await expect(btn.locator('svg')).toHaveCount(1);
+  await expect(btn.locator(`.theme-emblem svg[data-emblem="${theme}"]`)).toBeVisible();
+  const info = await btn.evaluate((b) => {
+    const e = b.querySelector('.theme-emblem');
+    const r = e.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    return {
+      w: r.width, h: r.height, inside: r.top >= br.top && r.bottom <= br.bottom && r.left >= br.left,
+      anims: e.getAnimations({ subtree: true }).length
+    };
+  });
+  expect(info.w).toBe(15);
+  expect(info.h).toBe(15);
+  expect(info.inside).toBe(true);
+  expect(info.anims, 'o emblema do botão Tema fica parado').toBe(0);
+}
+
+// Close do emblema ampliado (320 px), no Painel (a barra só tem 36 px de altura),
+// parado e sobre fundo escuro.
+async function shootEmblem(page, theme) {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.evaluate((id) => {
+    const t = window.ULTRON_THEMES.find((x) => x.id === id);
+    const box = document.createElement('div');
+    box.id = 'emblem-close';
+    Object.assign(box.style, { position: 'fixed', left: '0', top: '0', width: '360px', height: '360px', padding: '20px', boxSizing: 'border-box', background: '#111', zIndex: '9999' });
+    box.innerHTML = t.emblem;
+    // popover: camada superior, por cima do diálogo de configurações do Painel
+    box.popover = 'manual';
+    Object.assign(box.style, { margin: '0', border: '0', inset: '0 auto auto 0' });
+    document.body.append(box);
+    box.showPopover();
+  }, theme);
+  await page.locator('#emblem-close').screenshot({ path: path.join(SHOTS, `emblema-${theme}-ampliado.png`), animations: 'disabled' });
+  await page.evaluate(() => document.getElementById('emblem-close').remove());
 }
 
 // Vidro neutro: o tema não pinta o fundo nem o texto da barra.
@@ -140,7 +187,7 @@ async function expectNeutralGlass(bar) {
 
 test.skip(process.platform !== 'win32', 'O ULTRON é só para Windows');
 
-test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, temas trocam, giram e ficam salvos', async () => {
+test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botão Tema com o emblema, temas trocam, giram e ficam salvos', async () => {
   expect(fs.existsSync(EXE), `rode "npm run dist:win" antes (faltando ${EXE})`).toBe(true);
 
   const savedRun = readRunEntry();
@@ -173,7 +220,7 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, temas
     /* ---- Tema e Cofre: ícone + texto, mesmo estilo do Painel ---- */
     const themeBtn = bar.locator('#theme-btn');
     const vaultBtn = bar.locator('#vault-btn');
-    await expect(themeBtn.locator('svg')).toBeVisible();
+    await expect(themeBtn.locator('.theme-emblem svg[data-emblem="sharingan"]')).toBeVisible();
     await expect(themeBtn).toHaveText('Tema');
     await expect(vaultBtn.locator('svg')).toBeVisible();
     await expect(vaultBtn).toHaveText('Cofre');
@@ -251,6 +298,8 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, temas
     await pickTheme(bar, 'dharmachakra');
     await expect(bar.locator('#orb svg[data-emblem="dharmachakra"]')).toHaveCount(1);
     await expect(bar.locator('#orb svg[data-emblem="sharingan"]')).toHaveCount(0);
+    await expect(bar.locator('#theme-btn svg[data-emblem="dharmachakra"]')).toHaveCount(1);
+    await expect(bar.locator('#theme-btn svg[data-emblem="sharingan"]')).toHaveCount(0);
     expect(await cssVar(bar, '--primary')).toBe('#ffc800');
     expect(await cssVar(bar, '--secondary')).toBe('#1f63e0');
     // mesma animação e mesma duração do Sharingan
@@ -266,10 +315,13 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, temas
     await expect(dash).toHaveTitle('ULTRON · Painel');
     await expect(dash.locator('html')).toHaveAttribute('data-theme', 'dharmachakra');
     await expect(dash.locator('.eye svg[data-emblem="dharmachakra"]')).toHaveCount(1);
+    await shootEmblem(dash, 'dharmachakra');
+    await shootEmblem(dash, 'sharingan');
     // troca ao vivo chega ao Painel
     await pickTheme(bar, 'sharingan');
     await expect(dash.locator('html')).toHaveAttribute('data-theme', 'sharingan');
     await expect(dash.locator('.eye svg[data-emblem="sharingan"]')).toHaveCount(1);
+    await expect(bar.locator('#theme-btn svg[data-emblem="sharingan"]')).toHaveCount(1);
     // (na primeira abertura o Painel mostra as configurações por cima; fecha a janela direto)
     await dash.close();
     await expect(bar.locator('#dash-btn')).toHaveAttribute('aria-pressed', 'false');
@@ -284,6 +336,7 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, temas
     await expect(bar.locator('#cmd')).toBeVisible();
     await expect(bar.locator('html')).toHaveAttribute('data-theme', 'dharmachakra');
     await expect(bar.locator('#orb svg[data-emblem="dharmachakra"]')).toHaveCount(1);
+    await expect(bar.locator('#theme-btn svg[data-emblem="dharmachakra"]')).toHaveCount(1);
     expect(await cssVar(bar, '--primary')).toBe('#ffc800');
     await expectSpinning(bar);
 

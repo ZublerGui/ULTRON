@@ -187,7 +187,6 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .eye svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .eye-rim { fill: #050505; stroke: rgba(255, 255, 255, 0.14); stroke-width: 0.6; }
-.eye-ring { fill: none; stroke: #0a0000; stroke-width: 0.9; opacity: 0.85; }
 .eye-blades { fill: #050000; }
 /* a parte que gira, em qualquer tema */
 .emblem-spin {

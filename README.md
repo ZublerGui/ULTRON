@@ -79,7 +79,8 @@ Layout da barra: imagem e nome ULTRON na ponta esquerda; os botões **Tema** e *
 logo antes do campo de comando; o campo no centro exato da barra (em tela estreita
 ele encolhe, mas continua no meio); Wallpaper, Painel, CPU, RAM e relógio à direita.
 
-O botão **Tema** abre o seletor: uma fileira de pastilhas, uma por tema, que sai à
+O botão **Tema** mostra o emblema do tema ativo (parado; quem gira é a imagem ao lado
+do nome) e abre o seletor: uma fileira de pastilhas, uma por tema, que sai à
 esquerda do botão (na altura da barra). Clique no tema para
 trocar; Esc, clicar fora ou trocar de janela fecha o seletor. O tema escolhido fica
 salvo em `%APPDATA%\ULTRON\prefs.json` (chave `theme`) e volta ao reabrir o app.
@@ -91,7 +92,8 @@ e halo escuro, legível sobre fundo claro ou escuro. O tema é só uma pitada de
 nome ULTRON, a imagem e o brilho dela, o fio de luz embaixo, o ícone, a borda, o hover
 e o estado ligado dos botões (Tema, Cofre, Wallpaper, Painel), o foco do campo e as
 barrinhas de CPU/RAM. Temas que vêm com o app:
-- **Sharingan**: 60% preto, 30% vermelho, 10% laranja.
+- **Sharingan**: 60% preto, 30% vermelho, 10% laranja (Mangekyō Sharingan do Obito:
+  três lâminas curvas em cata-vento presas a um anel em volta da pupila, desenho próprio em SVG).
 - **Dharmachakra**: 60% branco, 30% amarelo, 10% azul (roda de oito raios com alças,
   desenho próprio em SVG).
 
@@ -101,7 +103,7 @@ Tudo fica em `renderer/themes/themes.js`: cada tema é um objeto da lista
 
 1. `id` (minúsculas, números e hífen; é o que fica salvo) e `name` (aparece no seletor).
 2. `swatch`: as três cores da regra 60-30-10 (base, destaque, acento), para a bolinha do seletor.
-3. `emblem`: o SVG da imagem ao lado do nome, com `viewBox="0 0 32 32"`. Coloque
+3. `emblem`: o SVG da imagem ao lado do nome (também vira o ícone do botão Tema), com `viewBox="0 0 32 32"`. Coloque
    `class="emblem-spin"` no grupo que deve girar (mesma animação e velocidade de
    todos os temas). Use atributos (`fill`, `stroke`...), não `style=""` (o CSP bloqueia),
    e prefixe os `id` internos (`<defs>`) com algo do tema para não colidir.

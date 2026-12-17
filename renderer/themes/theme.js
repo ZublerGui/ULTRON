@@ -1,5 +1,5 @@
 // Aplica o tema (definido em themes.js) na página: variáveis CSS, data-theme no
-// <html> e a imagem de cada ".eye". Serve para a barra, o Painel e o Cofre: o
+// <html> e a imagem de cada ".eye" (e do botão Tema, ".theme-emblem"). Serve para a barra, o Painel e o Cofre: o
 // atributo data-surface do <html> diz qual conjunto de variáveis usar ("bar" ou "panel").
 // O tema escolhido fica salvo pelo processo principal (prefs.json) e chega pelo
 // preload em window.ultronTheme; quando muda, todas as janelas abertas recebem.
@@ -22,7 +22,7 @@
     setVars = Object.keys(vars);
     root.dataset.theme = theme.id;
     if (current !== theme.id) {
-      for (const el of document.querySelectorAll('.eye')) el.innerHTML = theme.emblem;
+      for (const el of document.querySelectorAll('.eye, .theme-emblem')) el.innerHTML = theme.emblem;
     }
     current = theme.id;
     document.dispatchEvent(new CustomEvent('ultron:theme', { detail: theme }));

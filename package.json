@@ -1,6 +1,6 @@
 {
   "name": "ultron-bar",
-  "version": "0.1.10",
+  "version": "0.2.0",
   "description": "ULTRON: barra de assistente no topo do Windows",
   "main": "main.js",
   "scripts": {
@@ -18,6 +18,11 @@
   "build": {
     "appId": "com.ultron.bar",
     "productName": "ULTRON",
+    "compression": "maximum",
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
     "files": [
       "main.js",
       "preload.js",

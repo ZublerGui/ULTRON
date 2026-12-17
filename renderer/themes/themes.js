@@ -3,8 +3,9 @@
 //   id      identificador salvo nas preferências (minúsculas, números e hífen)
 //   name    nome mostrado no seletor
 //   swatch  [60%, 30%, 10%]: as três cores da regra 60-30-10, para a bolinha do seletor
-//   emblem  SVG da imagem ao lado do nome (viewBox 0 0 32 32). O que tiver a classe
-//           "emblem-spin" gira com a mesma animação em todos os temas. Use só
+//   emblem  SVG da imagem ao lado do nome e do ícone do botão Tema (viewBox 0 0 32 32).
+//           O que tiver a classe "emblem-spin" gira com a mesma animação em todos
+//           os temas (no botão Tema fica parado). Use só
 //           atributos (fill, stroke...): o CSP das páginas bloqueia style="".
 //   bar     variáveis CSS da barra (a lista completa, com o visual neutro de base,
 //           fica no :root de renderer/styles.css). A barra é vidro neutro: o tema
@@ -19,30 +20,33 @@ window.ULTRON_THEMES = [
     name: 'Sharingan',
     // 60% preto, 30% vermelho, 10% laranja
     swatch: ['#070707', '#e00d1b', '#ff7a1a'],
+    // Mangekyō Sharingan do Obito (desenho próprio): pupila preta, íris vermelha
+    // aparecendo em volta dela, um anel preto fino e três lâminas curvas em
+    // cata-vento que nascem do anel e afinam até a ponta, perto da borda da íris.
+    // A lâmina é um caminho só, repetido a cada 120°; o anel e as lâminas giram juntos.
     emblem: `
       <svg viewBox="0 0 32 32" data-emblem="sharingan">
         <defs>
-          <radialGradient id="iris" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#ff4a3d"/>
-            <stop offset="55%" stop-color="#e00d1b"/>
-            <stop offset="100%" stop-color="#6e0008"/>
+          <radialGradient id="sh-iris" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ff3b30"/>
+            <stop offset="60%" stop-color="#e00d1b"/>
+            <stop offset="100%" stop-color="#7a0009"/>
           </radialGradient>
-          <radialGradient id="shine" cx="34%" cy="26%" r="40%">
-            <stop offset="0%" stop-color="#fff" stop-opacity="0.55"/>
+          <radialGradient id="sh-shine" cx="34%" cy="26%" r="40%">
+            <stop offset="0%" stop-color="#fff" stop-opacity="0.4"/>
             <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
           </radialGradient>
         </defs>
         <circle cx="16" cy="16" r="15.2" class="eye-rim"/>
-        <circle cx="16" cy="16" r="14" fill="url(#iris)"/>
-        <circle cx="16" cy="16" r="8.6" class="eye-ring"/>
+        <circle cx="16" cy="16" r="14" fill="url(#sh-iris)"/>
         <g class="eye-blades emblem-spin">
-          <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z"/>
-          <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(90 16 16)"/>
-          <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(180 16 16)"/>
-          <path d="M16 12.3C19.6 9.4 24.6 10.2 26.6 14.6C24 12.6 20.4 12.2 16.6 14Z" transform="rotate(270 16 16)"/>
+          <path d="M21.41 17.45C27.42 13.99 20.3 2.78 9.11 4.98C14.58 5.9 18.85 8.95 18.63 11.06A5.6 5.6 0 0 1 21.41 17.45Z"/>
+          <path d="M21.41 17.45C27.42 13.99 20.3 2.78 9.11 4.98C14.58 5.9 18.85 8.95 18.63 11.06A5.6 5.6 0 0 1 21.41 17.45Z" transform="rotate(120 16 16)"/>
+          <path d="M21.41 17.45C27.42 13.99 20.3 2.78 9.11 4.98C14.58 5.9 18.85 8.95 18.63 11.06A5.6 5.6 0 0 1 21.41 17.45Z" transform="rotate(240 16 16)"/>
+          <circle cx="16" cy="16" r="5.6" fill="none" stroke="#050000" stroke-width="1.5"/>
         </g>
-        <circle cx="16" cy="16" r="3.7" class="eye-pupil"/>
-        <circle cx="16" cy="16" r="14" fill="url(#shine)"/>
+        <circle cx="16" cy="16" r="2.5" class="eye-pupil"/>
+        <circle cx="16" cy="16" r="14" fill="url(#sh-shine)"/>
       </svg>`,
     bar: {
       '--primary': '#ff2a36',
