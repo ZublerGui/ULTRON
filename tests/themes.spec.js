@@ -12,6 +12,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const zlib = require('zlib');
 
 const EXE = path.join(__dirname, '..', 'dist', 'win-unpacked', 'ULTRON.exe');
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
@@ -201,14 +202,15 @@ async function expectMenuEmblems(bar, active) {
 }
 
 // Close do emblema ampliado (320 px), no Painel (a barra só tem 36 px de altura),
-// parado e sobre fundo escuro.
+// parado e sobre fundo escuro. Margem de 30 px: as alças do Dharmachakra passam
+// ~20 px da caixa do svg.
 async function shootEmblem(page, theme) {
   fs.mkdirSync(SHOTS, { recursive: true });
   await page.evaluate((id) => {
     const t = window.ULTRON_THEMES.find((x) => x.id === id);
     const box = document.createElement('div');
     box.id = 'emblem-close';
-    Object.assign(box.style, { position: 'fixed', left: '0', top: '0', width: '360px', height: '360px', padding: '20px', boxSizing: 'border-box', background: '#111', zIndex: '9999' });
+    Object.assign(box.style, { position: 'fixed', left: '0', top: '0', width: '380px', height: '380px', padding: '30px', boxSizing: 'border-box', background: '#111', zIndex: '9999' });
     box.innerHTML = t.emblem;
     // popover: camada superior, por cima do diálogo de configurações do Painel
     box.popover = 'manual';
@@ -218,6 +220,143 @@ async function shootEmblem(page, theme) {
   }, theme);
   await page.locator('#emblem-close').screenshot({ path: path.join(SHOTS, `emblema-${theme}-ampliado.png`), animations: 'disabled' });
   await page.evaluate(() => document.getElementById('emblem-close').remove());
+}
+
+// Pixels de um PNG 8 bits RGB ou RGBA (screenshot do Chromium), sempre em RGBA.
+function decodePng(buf) {
+  let p = 8, w, h, type;
+  const idat = [];
+  while (p < buf.length) {
+    const len = buf.readUInt32BE(p), kind = buf.toString('ascii', p + 4, p + 8), d = buf.subarray(p + 8, p + 8 + len);
+    if (kind === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); type = d[9]; }
+    if (kind === 'IDAT') idat.push(d);
+    p += 12 + len;
+  }
+  if (type !== 6 && type !== 2) throw new Error(`PNG de tipo ${type} não suportado`);
+  const bpp = type === 6 ? 4 : 3;
+  const raw = zlib.inflateSync(Buffer.concat(idat)), stride = w * bpp, px = Buffer.alloc(h * stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], row = y * (stride + 1) + 1;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? px[y * stride + x - bpp] : 0, b = y ? px[(y - 1) * stride + x] : 0, c = x >= bpp && y ? px[(y - 1) * stride + x - bpp] : 0;
+      let v = raw[row + x];
+      if (f === 1) v += a;
+      else if (f === 2) v += b;
+      else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      px[y * stride + x] = v & 255;
+    }
+  }
+  if (bpp === 4) return { w, h, px };
+  const rgba = Buffer.alloc(w * h * 4, 255);
+  for (let i = 0; i < w * h; i++) px.copy(rgba, i * 4, i * 3, i * 3 + 3);
+  return { w, h, px: rgba };
+}
+
+// Caixa (em px CSS da página) dos pixels do emblema em `sel`, desenhado no lugar
+// (mesmos ancestrais, então um corte apareceria aqui), parado no ângulo 0, sem o
+// brilho e com o resto da janela escondido. `opaque`: tudo que aparece; `yellow`:
+// só o amarelo da roda (o contorno preto quase some no vidro escuro).
+async function emblemPixels(page, sel) {
+  const MARGIN = 12;
+  const box = await page.locator(sel).evaluate((el, m) => {
+    document.body.style.visibility = 'hidden';
+    // o fundo escurecido de um diálogo aberto (configurações do Painel) não é do body
+    const sheet = document.styleSheets[0];
+    sheet.insertRule('::backdrop { background: none !important; backdrop-filter: none !important; }', sheet.cssRules.length);
+    el.style.visibility = 'visible';
+    el.style.filter = 'none';
+    el.style.animation = 'none';
+    for (const s of el.querySelectorAll('.emblem-spin, .eye-pupil')) s.style.animation = 'none';
+    const r = el.getBoundingClientRect();
+    // o recorte não passa da janela (a barra tem só 36 px de altura)
+    const x = Math.max(0, r.left - m), y = Math.max(0, r.top - m);
+    const right = Math.min(innerWidth, r.right + m), bottom = Math.min(innerHeight, r.bottom + m);
+    return { x, y, width: right - x, height: bottom - y, size: r.width };
+  }, MARGIN);
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  // Painel e Cofre são janelas opacas: o emblema é fotografado sobre preto e sobre
+  // branco e o alfa sai da diferença (onde não há desenho, os dois fundos aparecem).
+  const shotOn = async (color) => {
+    await page.evaluate((c) => document.documentElement.style.setProperty('background', c, 'important'), color);
+    return decodePng(await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } }));
+  };
+  const black = await shotOn('#000');
+  const white = await shotOn('#fff');
+  await page.locator(sel).evaluate((el) => {
+    document.documentElement.style.removeProperty('background');
+    document.body.style.removeProperty('visibility');
+    const sheet = document.styleSheets[0];
+    sheet.deleteRule(sheet.cssRules.length - 1);
+    for (const n of [el, ...el.querySelectorAll('.emblem-spin, .eye-pupil')]) {
+      n.style.removeProperty('visibility');
+      n.style.removeProperty('filter');
+      n.style.removeProperty('animation');
+    }
+  });
+  const { w, h } = black;
+  const measure = (keep) => {
+    let l = w, r = -1, t = h, b = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, B = black.px, W = white.px;
+      const alpha = 255 - ((W[i] - B[i]) + (W[i + 1] - B[i + 1]) + (W[i + 2] - B[i + 2])) / 3;
+      // cor sem o fundo (sobre preto ela vem multiplicada pelo alfa)
+      const un = (v) => (alpha > 0 ? (v * 255) / alpha : 0);
+      if (alpha >= 128 && keep(un(B[i]), un(B[i + 1]), un(B[i + 2]))) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+    }
+    if (r < 0) return null;
+    const k = (v) => v / dpr;
+    return {
+      width: k(r - l + 1), height: k(b - t + 1),
+      left: box.x + k(l), top: box.y + k(t), right: box.x + k(r + 1), bottom: box.y + k(b + 1),
+      // encostou na borda do recorte: o desenho pode continuar além dele
+      touchesEdge: l === 0 || t === 0 || r === w - 1 || b === h - 1
+    };
+  };
+  return {
+    size: box.size,
+    opaque: measure(() => true),
+    yellow: measure((r, g, b) => r > 170 && g > 140 && b < 110)
+  };
+}
+
+// A roda do Dharmachakra aparece do tamanho do disco do Sharingan (o mesmo
+// container): a parte amarela vai de 1,05x a 1,15x do disco, inteira (sem corte).
+function expectWheelMatchesDisc(disc, wheel, where) {
+  expect(wheel.size, `${where}: mesmo container`).toBe(disc.size);
+  expect(disc.opaque.touchesEdge || wheel.opaque.touchesEdge, `${where}: emblema cortado no recorte`).toBe(false);
+  const ratio = (wheel.yellow.width + wheel.yellow.height) / (disc.opaque.width + disc.opaque.height);
+  expect(ratio, `${where}: roda ${wheel.yellow.width}x${wheel.yellow.height} px, disco ${disc.opaque.width}x${disc.opaque.height} px`).toBeGreaterThanOrEqual(1.05);
+  expect(ratio, where).toBeLessThanOrEqual(1.15);
+  // sem corte: as alças passam do container (overflow visível), nada parou nele
+  expect(wheel.opaque.width, `${where}: alças cortadas no container`).toBeGreaterThan(wheel.size * 1.05);
+  expect(wheel.opaque.height, `${where}: alças cortadas no container`).toBeGreaterThan(wheel.size * 1.05);
+}
+
+// Os dois emblemas ampliados lado a lado (320 px cada, mesmo container), parados,
+// sobre fundo escuro e claro.
+async function shootEmblemsSideBySide(page) {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  for (const [name, bg] of [['escuro', '#111'], ['claro', '#eeeae0']]) {
+    await page.evaluate((color) => {
+      const box = document.createElement('div');
+      box.id = 'emblem-pair';
+      Object.assign(box.style, { position: 'fixed', display: 'flex', gap: '40px', padding: '30px', background: color, margin: '0', border: '0', inset: '0 auto auto 0' });
+      for (const t of window.ULTRON_THEMES) {
+        const cell = document.createElement('div');
+        Object.assign(cell.style, { width: '320px', height: '320px', outline: '1px dashed rgba(128, 128, 128, 0.6)' });
+        cell.innerHTML = t.emblem;
+        const svg = cell.querySelector('svg');
+        Object.assign(svg.style, { display: 'block', width: '100%', height: '100%', overflow: 'visible' });
+        box.append(cell);
+      }
+      box.popover = 'manual';
+      document.body.append(box);
+      box.showPopover();
+    }, bg);
+    await page.locator('#emblem-pair').screenshot({ path: path.join(SHOTS, `emblemas-lado-a-lado-${name}.png`), animations: 'disabled' });
+    await page.evaluate(() => document.getElementById('emblem-pair').remove());
+  }
 }
 
 // Vidro neutro: o tema não pinta o fundo nem o texto da barra.
@@ -320,6 +459,8 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
     expect(await cssVar(bar, '--primary')).toBe('#ff2a36');
     expect(await cssVar(bar, '--secondary')).toBe('#ff7a1a');
     await expectSpinning(bar);
+    const discOrb = await emblemPixels(bar, '#orb');
+    const discBtn = await emblemPixels(bar, '#theme-btn .theme-emblem');
     await expectNeutralGlass(bar);
     await expectButtonAccents(bar, 'sharingan');
     await shoot(bar, 'sharingan');
@@ -355,6 +496,25 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
     // mesma animação e mesma duração do Sharingan
     expect(await bar.locator('#orb .emblem-spin').evaluate((el) => getComputedStyle(el).animationDuration)).toBe('4.5s');
     await expectSpinning(bar);
+    /* ---- a roda do mesmo tamanho do disco do Sharingan, sem corte e sem encostar em nada ---- */
+    {
+      const wheelOrb = await emblemPixels(bar, '#orb');
+      expectWheelMatchesDisc(discOrb, wheelOrb, 'barra');
+      console.log('[medidas] barra', JSON.stringify({ disc: discOrb, wheel: wheelOrb }));
+      expect(wheelOrb.opaque.top, 'alça dentro dos 36 px da barra').toBeGreaterThanOrEqual(1);
+      expect(wheelOrb.opaque.bottom).toBeLessThanOrEqual(35);
+      expect(wheelOrb.opaque.left).toBeGreaterThanOrEqual(1);
+      expect(wheelOrb.opaque.right, 'alça longe do nome').toBeLessThan((await rect(bar, '.who .id')).left - 4);
+      const wheelBtn = await emblemPixels(bar, '#theme-btn .theme-emblem');
+      expectWheelMatchesDisc(discBtn, wheelBtn, 'botão Tema');
+      console.log('[medidas] botão Tema', JSON.stringify({ disc: discBtn, wheel: wheelBtn }));
+      const btn = await rect(bar, '#theme-btn');
+      const text = (await rect(bar, '#theme-btn > span:last-child')).left;
+      expect(wheelBtn.opaque.left, 'alça dentro do botão Tema').toBeGreaterThan(btn.left + 1);
+      expect(wheelBtn.opaque.top).toBeGreaterThan(btn.top + 1);
+      expect(wheelBtn.opaque.bottom).toBeLessThan(btn.bottom - 1);
+      expect(wheelBtn.opaque.right, 'alça longe do texto "Tema"').toBeLessThan(text - 2);
+    }
     // o vidro e o texto não mudam com o tema; só os acentos
     await expectNeutralGlass(bar);
     await expectButtonAccents(bar, 'dharmachakra');
@@ -362,6 +522,19 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
     // o seletor com o Dharmachakra ativo: os mesmos emblemas, destaque na outra pastilha
     await bar.locator('#theme-btn').click();
     await expectMenuEmblems(bar, 'dharmachakra');
+    // as duas pastilhas abertas: a roda do mesmo tamanho do disco, inteira e longe do nome
+    {
+      const pill = (id) => `#theme-menu [data-theme-id="${id}"]`;
+      const disc = await emblemPixels(bar, `${pill('sharingan')} .theme-item-emblem`);
+      const wheel = await emblemPixels(bar, `${pill('dharmachakra')} .theme-item-emblem`);
+      expectWheelMatchesDisc(disc, wheel, 'seletor');
+      const item = await rect(bar, pill('dharmachakra'));
+      expect(wheel.opaque.left, 'alça dentro da pastilha').toBeGreaterThan(item.left + 1);
+      expect(wheel.opaque.top).toBeGreaterThan(item.top + 1);
+      expect(wheel.opaque.bottom).toBeLessThan(item.bottom - 1);
+      expect(wheel.opaque.right, 'alça longe do nome').toBeLessThan((await rect(bar, `${pill('dharmachakra')} span:last-child`)).left - 2);
+      console.log('[medidas] seletor', JSON.stringify({ disc, wheel }));
+    }
     await bar.waitForTimeout(250);
     await backdrop(bar, WALLPAPERS.escuro);
     {
@@ -377,12 +550,42 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
     await expect(dash).toHaveTitle('ULTRON · Painel');
     await expect(dash.locator('html')).toHaveAttribute('data-theme', 'dharmachakra');
     await expect(dash.locator('.eye svg[data-emblem="dharmachakra"]')).toHaveCount(1);
+    const wheelDash = await emblemPixels(dash, '.eye');
     await shootEmblem(dash, 'dharmachakra');
     await shootEmblem(dash, 'sharingan');
+    await shootEmblemsSideBySide(dash);
+    // o Cofre (mesmo cabeçalho do Painel) com a roda
+    {
+      const [vault] = await Promise.all([app.waitForEvent('window'), bar.locator('#vault-btn').click()]);
+      await expect(vault).toHaveTitle('ULTRON · Cofre');
+      await expect(vault.locator('.eye svg[data-emblem="dharmachakra"]')).toHaveCount(1);
+      const wheelVault = await emblemPixels(vault, '.eye');
+      const head = await rect(vault, 'header.top');
+      expect(wheelVault.opaque.top, 'roda inteira no cabeçalho do Cofre').toBeGreaterThan(head.top);
+      expect(wheelVault.opaque.bottom).toBeLessThan(head.bottom);
+      expect(wheelVault.opaque.left).toBeGreaterThan(head.left);
+      expect(wheelVault.opaque.right, 'alça longe do nome').toBeLessThan((await rect(vault, '.brand-id')).left);
+      expect(wheelVault.size).toBe(wheelDash.size);
+      expect(Math.abs(wheelVault.yellow.width - wheelDash.yellow.width)).toBeLessThanOrEqual(1);
+      console.log('[medidas] Cofre', JSON.stringify({ wheel: wheelVault }));
+      await vault.locator('#close').click({ noWaitAfter: true }).catch(() => {});
+      await expect(bar.locator('#vault-btn')).toHaveAttribute('aria-pressed', 'false');
+    }
     // troca ao vivo chega ao Painel
     await pickTheme(bar, 'sharingan');
     await expect(dash.locator('html')).toHaveAttribute('data-theme', 'sharingan');
     await expect(dash.locator('.eye svg[data-emblem="sharingan"]')).toHaveCount(1);
+    {
+      const discDash = await emblemPixels(dash, '.eye');
+      expectWheelMatchesDisc(discDash, wheelDash, 'Painel');
+      console.log('[medidas] Painel', JSON.stringify({ disc: discDash, wheel: wheelDash }));
+    }
+    {
+      const head = await rect(dash, 'header.top');
+      expect(wheelDash.opaque.top, 'roda inteira no cabeçalho do Painel').toBeGreaterThan(head.top);
+      expect(wheelDash.opaque.bottom).toBeLessThan(head.bottom);
+      expect(wheelDash.opaque.right, 'alça longe do nome').toBeLessThan((await rect(dash, '.brand-id')).left);
+    }
     await expect(bar.locator('#theme-btn svg[data-emblem="sharingan"]')).toHaveCount(1);
     // (na primeira abertura o Painel mostra as configurações por cima; fecha a janela direto)
     await dash.close();

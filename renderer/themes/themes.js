@@ -69,8 +69,12 @@ window.ULTRON_THEMES = [
     // contorno preto de tudo, depois o amarelo por cima, assim as junções ficam limpas.
     // Os traços pretos são grossos de propósito: na barra a roda tem ~26 px e um
     // contorno fino some (fica abaixo de 1 px).
+    // A roda é vazada e perto do disco cheio do Sharingan parecia menor: o viewBox
+    // recorta 12% em volta do centro (32 / 1,12 = 28,571), então ela aparece 1,12x
+    // maior no mesmo espaço. As pontas das alças passam um pouco da caixa (o svg
+    // tem overflow: visible em todos os lugares) e o giro continua em volta de 16,16.
     emblem: `
-      <svg viewBox="0 0 32 32" data-emblem="dharmachakra">
+      <svg viewBox="1.714 1.714 28.571 28.571" data-emblem="dharmachakra">
         <defs>
           <g id="dh-arm-line">
             <path d="M16 12.2V4" stroke="#17130a" stroke-width="3.6" stroke-linecap="round"/>

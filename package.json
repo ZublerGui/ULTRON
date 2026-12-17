@@ -1,6 +1,6 @@
 {
   "name": "ultron-bar",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "ULTRON: barra de assistente no topo do Windows",
   "main": "main.js",
   "scripts": {
