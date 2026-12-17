@@ -1,7 +1,12 @@
-// Botão Cofre na barra e seletor de temas no executável empacotado
-// (dist/win-unpacked/ULTRON.exe). Pasta de dados isolada (--user-data-dir) e a
-// entrada de inicialização do Windows salva antes e restaurada depois, como em
-// packaged.spec.js. Tira um screenshot da barra em cada tema em test-results/.
+// Layout da barra (Tema e Cofre à esquerda do campo de comando, campo no centro
+// exato), vidro neutro com os acentos do tema e seletor de temas, no executável
+// empacotado (dist/win-unpacked/ULTRON.exe). Pasta de dados isolada
+// (--user-data-dir) e a entrada de inicialização do Windows salva antes e
+// restaurada depois, como em packaged.spec.js.
+//
+// Screenshots da barra em cada tema, sobre um wallpaper claro e um escuro (a barra
+// é vidro), vão para screenshots/ na raiz do projeto (ignorada pelo git) ou para a
+// pasta em ULTRON_SHOTS.
 const { test, expect, _electron: electron } = require('@playwright/test');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
@@ -10,7 +15,14 @@ const path = require('path');
 
 const EXE = path.join(__dirname, '..', 'dist', 'win-unpacked', 'ULTRON.exe');
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-const SHOTS = path.join(__dirname, '..', 'test-results');
+const SHOTS = process.env.ULTRON_SHOTS || path.join(__dirname, '..', 'screenshots');
+
+// Acentos de cada tema (themes.js) que precisam aparecer dentro dos botões.
+const ACCENTS = {
+  sharingan: { icon: 'rgb(255, 77, 87)', border: 'rgba(255, 42, 54, 0.5)', hover: 'rgb(255, 122, 26)', onIcon: 'rgb(255, 255, 255)' },
+  dharmachakra: { icon: 'rgb(255, 210, 61)', border: 'rgba(255, 200, 0, 0.5)', hover: 'rgb(77, 138, 245)', onIcon: 'rgb(255, 210, 61)' }
+};
+const BUTTONS = ['#theme-btn', '#vault-btn', '#wall-btn', '#dash-btn'];
 
 function readRunEntry() {
   try {
@@ -53,30 +65,82 @@ async function pickTheme(bar, id) {
   await expect(bar.locator('html')).toHaveAttribute('data-theme', id);
 }
 
-const backdrop = (bar, on) => bar.evaluate((show) => {
+// A janela é transparente: o que aparece atrás do vidro é o wallpaper. No teste,
+// um "wallpaper" claro ou escuro é pintado no fundo da página só durante o print.
+const WALLPAPERS = {
+  claro: 'linear-gradient(100deg, #f7f4ec 0%, #dde8f3 40%, #fff6dc 70%, #e9efe6 100%)',
+  escuro: 'linear-gradient(100deg, #0a101c 0%, #1b2431 40%, #160f13 70%, #0d1714 100%)'
+};
+const backdrop = (bar, bg) => bar.evaluate((b) => {
   const st = document.documentElement.style;
-  if (show) st.background = 'linear-gradient(100deg, #24405f 0%, #5a6b7d 35%, #7a5a44 65%, #2e5148 100%)';
+  if (b) st.background = b;
   else st.removeProperty('background');
-}, on);
+}, bg || null);
 
 async function shoot(bar, name) {
   await bar.mouse.move(0, 0);
+  // sem anel de foco (o Esc do seletor devolve o foco ao botão Tema)
+  await bar.evaluate(() => document.activeElement && document.activeElement.blur());
   await bar.waitForTimeout(400);       // termina transições de hover/menu
   fs.mkdirSync(SHOTS, { recursive: true });
-  // A janela é transparente: sem nada atrás, o print sairia sobre branco. Põe um
-  // "papel de parede" de teste atrás do vidro só durante o print.
-  await backdrop(bar, true);
-  await bar.screenshot({ path: path.join(SHOTS, `barra-${name}.png`) });
-  const who = await bar.locator('.who').boundingBox();
-  await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-esquerda.png`), clip: { x: 0, y: 0, width: Math.min(who.x + who.width + 380, 900), height: 36 } });
-  const sys = await bar.locator('.sys').boundingBox();
-  await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-direita.png`), clip: { x: sys.x - 20, y: 0, width: sys.width + 20, height: 36 } });
-  await backdrop(bar, false);
+  const cmd = await bar.locator('.cmd').boundingBox();
+  for (const [wall, bg] of Object.entries(WALLPAPERS)) {
+    await backdrop(bar, bg);
+    await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-${wall}.png`) });
+    // zoom do lado esquerdo: imagem, nome, Tema, Cofre e o começo do campo
+    await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-${wall}-esquerda.png`), clip: { x: 0, y: 0, width: cmd.x + 120, height: 36 } });
+  }
+  await backdrop(bar, null);
+}
+
+// Simula outra largura de tela na barra (o monitor desta máquina tem uma só).
+const emulateWidth = (app, width) => app.evaluate(({ BrowserWindow }, w) => {
+  const wc = BrowserWindow.getAllWindows()[0].webContents;
+  if (!w) return wc.disableDeviceEmulation();
+  wc.enableDeviceEmulation({
+    screenPosition: 'desktop', screenSize: { width: w, height: 1080 },
+    viewPosition: { x: 0, y: 0 }, viewSize: { width: w, height: 36 }, deviceScaleFactor: 0, scale: 1
+  });
+}, width);
+
+const rect = (bar, sel) => bar.locator(sel).evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height };
+});
+
+// Ícone, borda, hover e estado ligado de cada botão com as cores do tema.
+async function expectButtonAccents(bar, theme) {
+  const want = ACCENTS[theme];
+  await bar.mouse.move(0, 0);
+  for (const sel of BUTTONS) {
+    const btn = bar.locator(sel);
+    await expect(btn.locator('svg')).toHaveCSS('color', want.icon);
+    await expect(btn).toHaveCSS('border-top-color', want.border);
+    await btn.hover();
+    await expect(btn).toHaveCSS('border-top-color', want.hover);
+  }
+  await bar.mouse.move(0, 0);
+  // ligado: o seletor de temas aberto deixa o botão Tema no estado ativo do tema
+  await bar.locator('#theme-btn').click();
+  await expect(bar.locator('#theme-btn')).toHaveAttribute('aria-expanded', 'true');
+  await expect(bar.locator('#theme-btn svg')).toHaveCSS('color', want.onIcon);
+  const onBg = await bar.locator('#theme-btn').evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(onBg).toContain('linear-gradient');
+  await bar.keyboard.press('Escape');
+  await expect(bar.locator('#theme-menu')).toBeHidden();
+}
+
+// Vidro neutro: o tema não pinta o fundo nem o texto da barra.
+async function expectNeutralGlass(bar) {
+  expect(await cssVar(bar, '--smoke-top')).toBe('rgba(20, 22, 26, 0.34)');
+  expect(await cssVar(bar, '--smoke-bottom')).toBe('rgba(6, 7, 9, 0.56)');
+  await expect(bar.locator('#time')).toHaveCSS('color', 'rgb(245, 248, 251)');
+  await expect(bar.locator('#status')).toHaveCSS('color', 'rgba(236, 241, 246, 0.84)');
 }
 
 test.skip(process.platform !== 'win32', 'O ULTRON é só para Windows');
 
-test('botão Cofre com ícone e texto, e temas trocam, giram e ficam salvos', async () => {
+test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, temas trocam, giram e ficam salvos', async () => {
   expect(fs.existsSync(EXE), `rode "npm run dist:win" antes (faltando ${EXE})`).toBe(true);
 
   const savedRun = readRunEntry();
@@ -88,21 +152,37 @@ test('botão Cofre com ícone e texto, e temas trocam, giram e ficam salvos', as
     let bar = await app.firstWindow();
     await expect(bar.locator('#cmd')).toBeVisible();
 
-    /* ---- botão Cofre: junto de Wallpaper e Painel, com ícone + texto ---- */
-    const vaultBtn = bar.locator('.sys #vault-btn');
-    await expect(vaultBtn).toBeVisible();
+    /* ---- ordem: [imagem ULTRON] ... [Tema][Cofre][campo] ... [Wallpaper][Painel] CPU RAM relógio ---- */
+    expect(await bar.locator('.side-l .dash-btn').evaluateAll((els) => els.map((e) => e.id))).toEqual(['theme-btn', 'vault-btn']);
+    expect(await bar.locator('.sys .dash-btn').evaluateAll((els) => els.map((e) => e.id))).toEqual(['wall-btn', 'dash-btn']);
+    {
+      const who = await rect(bar, '.who .id');
+      const tema = await rect(bar, '#theme-btn');
+      const cofre = await rect(bar, '#vault-btn');
+      const cmd = await rect(bar, '#cmd');
+      const wall = await rect(bar, '#wall-btn');
+      expect(who.right).toBeLessThan(tema.left);
+      expect(tema.right).toBeLessThan(cofre.left);
+      expect(cofre.left - tema.right).toBeLessThan(12);
+      // Cofre logo antes do campo
+      expect(cofre.right).toBeLessThan(cmd.left);
+      expect(cmd.left - cofre.right).toBeLessThan(24);
+      expect(cmd.right).toBeLessThan(wall.left);
+    }
+
+    /* ---- Tema e Cofre: ícone + texto, mesmo estilo do Painel ---- */
+    const themeBtn = bar.locator('#theme-btn');
+    const vaultBtn = bar.locator('#vault-btn');
+    await expect(themeBtn.locator('svg')).toBeVisible();
+    await expect(themeBtn).toHaveText('Tema');
     await expect(vaultBtn.locator('svg')).toBeVisible();
     await expect(vaultBtn).toHaveText('Cofre');
-    expect(await bar.locator('.who #vault-btn').count()).toBe(0);
-    // mesmo tamanho e estilo do Painel
     const style = (sel) => bar.locator(sel).evaluate((el) => {
       const c = getComputedStyle(el);
       return { h: el.getBoundingClientRect().height, radius: c.borderRadius, font: c.font, padding: c.padding, cls: el.className };
     });
     expect(await style('#vault-btn')).toEqual(await style('#dash-btn'));
-    // logo depois de Wallpaper e Painel
-    const order = await bar.locator('.sys .dash-btn').evaluateAll((els) => els.map((e) => e.id));
-    expect(order).toEqual(['wall-btn', 'dash-btn', 'vault-btn']);
+    expect(await style('#theme-btn')).toEqual(await style('#dash-btn'));
     // abre o cofre
     const [vault] = await Promise.all([app.waitForEvent('window'), vaultBtn.click()]);
     await expect(vault).toHaveTitle('ULTRON · Cofre');
@@ -110,12 +190,33 @@ test('botão Cofre com ícone e texto, e temas trocam, giram e ficam salvos', as
     await vault.locator('#close').click({ noWaitAfter: true }).catch(() => {});
     await expect(vaultBtn).toHaveAttribute('aria-pressed', 'false');
 
-    /* ---- botão de tema logo depois do nome ULTRON ---- */
-    const name = await bar.locator('.id strong').boundingBox();
-    const tbtn = await bar.locator('#theme-btn').boundingBox();
-    const gap = tbtn.x - (name.x + name.width);
-    expect(gap).toBeGreaterThan(2);
-    expect(gap).toBeLessThan(16);
+    /* ---- emblema 10% maior (24 → 26,4 px), inteiro dentro dos 36 px ---- */
+    {
+      const eye = await rect(bar, '#orb');
+      expect(eye.width).toBeGreaterThan(26);
+      expect(eye.width).toBeLessThan(27);
+      expect(eye.top).toBeGreaterThanOrEqual(0);
+      expect(eye.bottom).toBeLessThanOrEqual(36);
+    }
+
+    /* ---- campo de comando no centro exato da barra, em várias larguras ---- */
+    for (const width of [1366, 1536, 1920, 2560]) {
+      await emulateWidth(app, width);
+      await expect.poll(() => bar.evaluate(() => innerWidth)).toBe(width);
+      await bar.waitForTimeout(150);
+      const barBox = await rect(bar, '.bar');
+      const cmd = await rect(bar, '#cmd');
+      const center = (cmd.left + cmd.right) / 2;
+      expect(Math.abs(center - (barBox.left + barBox.right) / 2), `centro em ${width}px`).toBeLessThan(3);
+      expect(cmd.width, `largura do campo em ${width}px`).toBeGreaterThan(240);
+      expect(cmd.width).toBeLessThanOrEqual(480);
+      // nada se sobrepõe e nada sai da tela
+      expect((await rect(bar, '#vault-btn')).right).toBeLessThan(cmd.left);
+      expect((await rect(bar, '#wall-btn')).left).toBeGreaterThan(cmd.right);
+      expect((await rect(bar, '#orb')).left).toBeGreaterThanOrEqual(0);
+      expect((await rect(bar, '.clock')).right).toBeLessThanOrEqual(width);
+    }
+    await emulateWidth(app, 0);
 
     /* ---- tema padrão: Sharingan ---- */
     await expect(bar.locator('html')).toHaveAttribute('data-theme', 'sharingan');
@@ -123,16 +224,26 @@ test('botão Cofre com ícone e texto, e temas trocam, giram e ficam salvos', as
     expect(await cssVar(bar, '--primary')).toBe('#ff2a36');
     expect(await cssVar(bar, '--secondary')).toBe('#ff7a1a');
     await expectSpinning(bar);
+    await expectNeutralGlass(bar);
+    await expectButtonAccents(bar, 'sharingan');
     await shoot(bar, 'sharingan');
 
     // o menu lista os dois temas, com o atual marcado
     await bar.locator('#theme-btn').click();
     await expect(bar.locator('#theme-menu .theme-item')).toHaveText(['Sharingan', 'Dharmachakra']);
     await expect(bar.locator('#theme-menu [data-theme-id="sharingan"]')).toHaveAttribute('aria-checked', 'true');
+    // o seletor sai à esquerda do botão Tema, sem cobrir o Cofre nem o campo
+    {
+      const menu = await rect(bar, '#theme-menu');
+      expect(menu.right).toBeLessThanOrEqual((await rect(bar, '#theme-btn')).left);
+      expect(menu.top).toBeGreaterThanOrEqual(0);
+      expect(menu.bottom).toBeLessThanOrEqual(36);
+    }
     await bar.waitForTimeout(250);
-    await backdrop(bar, true);
-    await bar.screenshot({ path: path.join(SHOTS, 'barra-seletor-de-temas.png'), clip: { x: 0, y: 0, width: 900, height: 36 } });
-    await backdrop(bar, false);
+    await backdrop(bar, WALLPAPERS.escuro);
+    const cmdBox = await bar.locator('.cmd').boundingBox();
+    await bar.screenshot({ path: path.join(SHOTS, 'barra-seletor-de-temas.png'), clip: { x: 0, y: 0, width: cmdBox.x + 120, height: 36 } });
+    await backdrop(bar, null);
     await bar.keyboard.press('Escape');
     await expect(bar.locator('#theme-menu')).toBeHidden();
 
@@ -142,12 +253,12 @@ test('botão Cofre com ícone e texto, e temas trocam, giram e ficam salvos', as
     await expect(bar.locator('#orb svg[data-emblem="sharingan"]')).toHaveCount(0);
     expect(await cssVar(bar, '--primary')).toBe('#ffc800');
     expect(await cssVar(bar, '--secondary')).toBe('#1f63e0');
-    expect(await cssVar(bar, '--text')).toBe('#121418');
     // mesma animação e mesma duração do Sharingan
     expect(await bar.locator('#orb .emblem-spin').evaluate((el) => getComputedStyle(el).animationDuration)).toBe('4.5s');
     await expectSpinning(bar);
-    // texto escuro legível sobre o vidro branco
-    expect(await bar.locator('#time').evaluate((el) => getComputedStyle(el).color)).toBe('rgb(18, 20, 24)');
+    // o vidro e o texto não mudam com o tema; só os acentos
+    await expectNeutralGlass(bar);
+    await expectButtonAccents(bar, 'dharmachakra');
     await shoot(bar, 'dharmachakra');
 
     // o Painel aberto agora também pega o tema (imagem e cores do cabeçalho)

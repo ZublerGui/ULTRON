@@ -69,7 +69,7 @@ window.ultron.onDashboard((open) => {
   dashBtn.title = open ? 'Fechar painel' : 'Abrir painel';
 });
 
-/* ---- cofre de senhas: botão ao lado do nome ---- */
+/* ---- cofre de senhas: botão à esquerda do campo de comando ---- */
 const vaultBtn = $('vault-btn');
 vaultBtn.addEventListener('click', () => window.ultron.toggleVault());
 window.ultron.onVault((open) => {
@@ -83,7 +83,7 @@ $('wall-btn').addEventListener('click', async () => {
   if (!ok) setStatus('Wallpaper Engine não encontrado', 4000);
 });
 
-/* ---- temas: botão ao lado do nome abre um seletor com todos os temas ---- */
+/* ---- temas: o botão Tema abre um seletor com todos os temas ---- */
 const themeBtn = $('theme-btn');
 const themeMenu = $('theme-menu');
 
@@ -119,9 +119,7 @@ function markTheme() {
 }
 
 function openThemeMenu() {
-  // o menu aparece logo à direita do botão, centrado na altura da barra
-  const who = themeBtn.closest('.who').getBoundingClientRect();
-  themeMenu.style.left = `${themeBtn.getBoundingClientRect().right - who.left + 8}px`;
+  // (a posição, à esquerda do botão e na altura da barra, vem do CSS)
   themeMenu.hidden = false;
   themeBtn.setAttribute('aria-expanded', 'true');
   const sel = themeMenu.querySelector('[aria-checked="true"]') || themeMenu.firstElementChild;
@@ -153,3 +151,31 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('blur', () => closeThemeMenu());
 document.addEventListener('ultron:theme', markTheme);
 buildThemeMenu();
+
+/* ---- campo de comando no centro exato da barra ----
+   As duas laterais do grid usam o mesmo mínimo (--side): a maior largura de
+   conteúdo entre a esquerda (identidade + Tema + Cofre) e a direita (Wallpaper,
+   Painel, CPU, RAM, relógio). Com mínimos iguais o grid deixa as duas iguais,
+   então o campo fica no meio em qualquer largura de tela; em tela estreita quem
+   encolhe é o campo. Remede quando qualquer lado muda (fonte, status, tema). */
+const barEl = document.querySelector('.bar');
+const sideL = document.querySelector('.side-l');
+const whoEl = document.querySelector('.who');
+const toolsEl = document.querySelector('.tools');
+const sysEl = document.querySelector('.sys');
+
+function outerWidth(el) {
+  const cs = getComputedStyle(el);
+  return el.getBoundingClientRect().width + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight);
+}
+
+function fitSides() {
+  const gap = parseFloat(getComputedStyle(sideL).columnGap) || 0;
+  const left = outerWidth(whoEl) + gap + outerWidth(toolsEl);
+  const side = Math.ceil(Math.max(left, outerWidth(sysEl)));
+  barEl.style.setProperty('--side', `${side}px`);
+}
+
+const sideWatch = new ResizeObserver(fitSides);
+for (const el of [whoEl, toolsEl, sysEl]) sideWatch.observe(el);
+fitSides();

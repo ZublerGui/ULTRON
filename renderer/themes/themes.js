@@ -7,7 +7,9 @@
 //           "emblem-spin" gira com a mesma animação em todos os temas. Use só
 //           atributos (fill, stroke...): o CSP das páginas bloqueia style="".
 //   bar     variáveis CSS da barra (a lista completa, com o visual neutro de base,
-//           fica no :root de renderer/styles.css)
+//           fica no :root de renderer/styles.css). A barra é vidro neutro: o tema
+//           só traz os acentos (nome, brilho, fio de luz, ícones/bordas/hover/ligado
+//           dos botões, foco, CPU/RAM), não pinta o fundo nem o texto.
 //   panel   variáveis CSS do Painel e do Cofre (base no :root de renderer/dashboard/dashboard.css)
 //
 // O primeiro tema da lista é o padrão.
@@ -45,32 +47,23 @@ window.ULTRON_THEMES = [
     bar: {
       '--primary': '#ff2a36',
       '--secondary': '#ff7a1a',
-      '--text': '#f8f3f3',
-      '--muted': 'rgba(244, 230, 230, 0.82)',
-      '--smoke-top': 'rgba(12, 6, 7, 0.80)',
-      '--smoke-bottom': 'rgba(2, 1, 1, 0.90)',
-      '--scrim': 'radial-gradient(closest-side, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.35) 60%, transparent)',
+      '--tint': 'rgba(224, 13, 27, 0.20)',
       '--name': 'linear-gradient(90deg, #ff6b61 0%, #ff2a36 55%, #e00d1b 100%)',
       '--glow': 'rgba(255, 30, 45, 0.55)',
       '--glow-strong': 'rgba(255, 30, 45, 0.85)',
-      '--line': 'rgba(224, 13, 27, 0.85)',
+      '--line': 'rgba(255, 42, 54, 0.85)',
       '--focus': '#ff7a1a',
-      '--ctl-bg': 'linear-gradient(180deg, rgba(224, 13, 27, 0.26), rgba(110, 0, 8, 0.14))',
-      '--ctl-bg-hover': 'linear-gradient(180deg, rgba(255, 122, 26, 0.22), rgba(224, 13, 27, 0.16))',
-      '--ctl-border': 'rgba(255, 42, 54, 0.55)',
+      '--ctl-icon': '#ff4d57',
+      '--ctl-border': 'rgba(255, 42, 54, 0.50)',
+      '--ctl-bg-hover': 'linear-gradient(180deg, rgba(255, 42, 54, 0.24), rgba(255, 122, 26, 0.08))',
       '--ctl-border-hover': '#ff7a1a',
-      '--ctl-shadow': 'inset 0 1px 0 rgba(255, 140, 140, 0.22), 0 1px 2px rgba(0, 0, 0, 0.5)',
-      '--ctl-on-bg': 'linear-gradient(180deg, #ff3b47, #c4000f)',
+      '--ctl-on-bg': 'linear-gradient(180deg, rgba(255, 59, 71, 0.90), rgba(196, 0, 15, 0.90))',
       '--ctl-on-border': '#ff7a1a',
       '--ctl-on-text': '#ffffff',
       '--ctl-on-shadow': 'inset 0 1px 0 rgba(255, 190, 190, 0.6), 0 0 10px rgba(255, 42, 54, 0.45)',
-      '--field-bg': 'linear-gradient(180deg, rgba(0, 0, 0, 0.6), rgba(24, 0, 3, 0.42))',
-      '--field-bg-focus': 'linear-gradient(180deg, rgba(0, 0, 0, 0.66), rgba(30, 0, 4, 0.5))',
-      '--field-border': 'rgba(255, 42, 54, 0.38)',
-      '--meter-track': 'rgba(40, 0, 4, 0.6)',
+      '--field-border': 'rgba(255, 42, 54, 0.35)',
       '--meter-fill': 'linear-gradient(90deg, #a3000d, #ff2a36 80%, #ff7a1a)',
-      '--meter-glow': 'rgba(255, 42, 54, 0.55)',
-      '--menu-bg': 'linear-gradient(180deg, rgba(26, 6, 8, 0.97), rgba(8, 2, 3, 0.97))'
+      '--meter-glow': 'rgba(255, 42, 54, 0.55)'
     },
     panel: {
       '--theme-glow': 'rgba(255, 30, 45, 0.55)',
@@ -89,17 +82,19 @@ window.ULTRON_THEMES = [
     swatch: ['#fafaf7', '#ffc800', '#1f63e0'],
     // Roda de oito raios com alças nas pontas (desenho próprio): primeiro o
     // contorno preto de tudo, depois o amarelo por cima, assim as junções ficam limpas.
+    // Os traços pretos são grossos de propósito: na barra a roda tem ~26 px e um
+    // contorno fino some (fica abaixo de 1 px).
     emblem: `
       <svg viewBox="0 0 32 32" data-emblem="dharmachakra">
         <defs>
           <g id="dh-arm-line">
-            <path d="M16 12.2V4" stroke="#17130a" stroke-width="3.1" stroke-linecap="round"/>
-            <ellipse cx="16" cy="2.65" rx="2.05" ry="2.5" fill="#17130a"/>
+            <path d="M16 12.2V4" stroke="#17130a" stroke-width="3.6" stroke-linecap="round"/>
+            <ellipse cx="16" cy="2.65" rx="2.3" ry="2.75" fill="#17130a"/>
           </g>
           <g id="dh-arm">
             <path d="M16 12.2V4" stroke="#ffc800" stroke-width="1.7" stroke-linecap="round"/>
             <ellipse cx="16" cy="2.65" rx="1.25" ry="1.7" fill="#ffd83d"/>
-            <path d="M14.85 4.6H17.15" stroke="#17130a" stroke-width="0.8"/>
+            <path d="M14.85 4.6H17.15" stroke="#17130a" stroke-width="1.05"/>
           </g>
         </defs>
         <g class="emblem-spin">
@@ -111,7 +106,7 @@ window.ULTRON_THEMES = [
           <use href="#dh-arm-line" transform="rotate(225 16 16)"/>
           <use href="#dh-arm-line" transform="rotate(270 16 16)"/>
           <use href="#dh-arm-line" transform="rotate(315 16 16)"/>
-          <circle cx="16" cy="16" r="9.6" fill="none" stroke="#17130a" stroke-width="3.4"/>
+          <circle cx="16" cy="16" r="9.6" fill="none" stroke="#17130a" stroke-width="4"/>
           <use href="#dh-arm"/>
           <use href="#dh-arm" transform="rotate(45 16 16)"/>
           <use href="#dh-arm" transform="rotate(90 16 16)"/>
@@ -121,47 +116,31 @@ window.ULTRON_THEMES = [
           <use href="#dh-arm" transform="rotate(270 16 16)"/>
           <use href="#dh-arm" transform="rotate(315 16 16)"/>
           <circle cx="16" cy="16" r="9.6" fill="none" stroke="#ffc800" stroke-width="1.9"/>
-          <circle cx="16" cy="16" r="4" fill="#ffc800" stroke="#17130a" stroke-width="1.1"/>
-          <circle cx="16" cy="16" r="1.5" fill="#17130a"/>
+          <circle cx="16" cy="16" r="4" fill="#ffc800" stroke="#17130a" stroke-width="1.4"/>
+          <circle cx="16" cy="16" r="1.7" fill="#17130a"/>
         </g>
       </svg>`,
     bar: {
       '--primary': '#ffc800',
       '--secondary': '#1f63e0',
-      '--text': '#121418',
-      '--muted': '#454a54',
-      '--smoke-top': 'rgba(255, 255, 255, 0.92)',
-      '--smoke-bottom': 'rgba(241, 241, 236, 0.95)',
-      '--legible': '0 0 1px rgba(255, 255, 255, 0.9), 0 0 6px rgba(255, 255, 255, 0.7)',
-      '--scrim': 'radial-gradient(closest-side, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.25) 60%, transparent)',
-      '--name': 'linear-gradient(90deg, #121418 0%, #3a2f00 45%, #8a6500 100%)',
-      '--name-shadow': 'drop-shadow(0 1px 0 rgba(255, 200, 0, 0.95))',
+      '--tint': 'rgba(255, 200, 0, 0.16)',
+      '--name': 'linear-gradient(90deg, #ffffff 0%, #fff1b8 45%, #ffc800 100%)',
       '--glow': 'rgba(255, 190, 0, 0.55)',
       '--glow-strong': 'rgba(255, 190, 0, 0.95)',
       '--line': '#ffc800',
-      '--focus': '#1f63e0',
-      '--ctl-bg': 'linear-gradient(180deg, #ffe066, #ffc800)',
-      '--ctl-bg-hover': 'linear-gradient(180deg, #ffeb99, #ffd02a)',
-      '--ctl-border': '#c79a00',
-      '--ctl-border-hover': '#1f63e0',
-      '--ctl-text': '#121418',
-      '--ctl-text-shadow': 'none',
-      '--ctl-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 1px 2px rgba(0, 0, 0, 0.18)',
-      '--ctl-on-bg': 'linear-gradient(180deg, #3a7bf0, #1f63e0)',
-      '--ctl-on-border': '#174fb8',
+      '--focus': '#4d8af5',
+      '--ctl-icon': '#ffd23d',
+      '--ctl-border': 'rgba(255, 200, 0, 0.50)',
+      '--ctl-bg-hover': 'linear-gradient(180deg, rgba(255, 200, 0, 0.22), rgba(31, 99, 224, 0.10))',
+      '--ctl-border-hover': '#4d8af5',
+      '--ctl-on-bg': 'linear-gradient(180deg, rgba(58, 123, 240, 0.92), rgba(31, 99, 224, 0.92))',
+      '--ctl-on-border': '#ffc800',
       '--ctl-on-text': '#ffffff',
-      '--ctl-on-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 8px rgba(31, 99, 224, 0.35)',
-      '--field-bg': 'linear-gradient(180deg, #f1f1ec, #ffffff)',
-      '--field-bg-focus': '#ffffff',
-      '--field-border': 'rgba(18, 20, 24, 0.2)',
-      '--field-text-shadow': 'none',
-      '--field-shadow': 'inset 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 0 rgba(255, 255, 255, 0.9)',
-      '--kbd-bg': 'linear-gradient(180deg, #ffffff, #ecece6)',
-      '--kbd-border': 'rgba(18, 20, 24, 0.2)',
-      '--meter-track': 'rgba(18, 20, 24, 0.12)',
-      '--meter-fill': 'linear-gradient(90deg, #e0aa00, #ffc800 82%, #1f63e0)',
-      '--meter-glow': 'rgba(31, 99, 224, 0.25)',
-      '--menu-bg': 'linear-gradient(180deg, #ffffff, #f3f3ee)'
+      '--ctl-on-icon': '#ffd23d',
+      '--ctl-on-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 8px rgba(31, 99, 224, 0.45)',
+      '--field-border': 'rgba(255, 200, 0, 0.32)',
+      '--meter-fill': 'linear-gradient(90deg, #e0aa00, #ffc800 82%, #4d8af5)',
+      '--meter-glow': 'rgba(255, 200, 0, 0.45)'
     },
     panel: {
       '--theme-glow': 'rgba(255, 196, 0, 0.5)',

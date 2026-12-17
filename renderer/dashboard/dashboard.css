@@ -178,8 +178,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .eye {
   position: relative;
   flex: none;
-  width: 34px;
-  height: 34px;
+  /* 10% maior que antes (34 px), como na barra */
+  width: 37.4px;
+  height: 37.4px;
   border-radius: 50%;
   filter: drop-shadow(0 0 8px var(--theme-glow));
   animation: eye-glow 3.6s ease-in-out infinite;

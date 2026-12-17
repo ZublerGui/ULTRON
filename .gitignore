@@ -22,3 +22,6 @@ desktop.ini
 release/
 test-results/
 playwright-report/
+
+# Screenshots dos testes (tests/themes.spec.js)
+screenshots/

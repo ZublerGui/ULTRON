@@ -11,26 +11,39 @@
     <i class="edge edge-l"></i>
     <i class="edge edge-r"></i>
 
-    <section class="who">
-      <!-- a imagem vem do tema ativo (renderer/themes/themes.js) -->
-      <div class="eye" id="orb" aria-hidden="true"></div>
-      <div class="id">
-        <div class="id-row">
+    <!-- lado esquerdo: identidade e, colados no campo de comando, Tema e Cofre -->
+    <div class="side-l">
+      <section class="who">
+        <!-- a imagem vem do tema ativo (renderer/themes/themes.js) -->
+        <div class="eye" id="orb" aria-hidden="true"></div>
+        <div class="id">
           <strong>ULTRON</strong>
-          <button class="dash-btn icon-only mini" id="theme-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" title="Trocar tema" aria-label="Trocar tema">
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5c.85 0 1.35-.55 1.35-1.25 0-.4-.2-.7-.4-.95-.2-.28-.38-.55-.38-.95 0-.72.58-1.3 1.3-1.3h1.55a2.83 2.83 0 0 0 2.83-2.83C14.25 4.15 11.45 1.75 8 1.75Z"/>
-              <circle cx="4.85" cy="7.6" r="0.95"/>
-              <circle cx="6.5" cy="4.75" r="0.95"/>
-              <circle cx="9.75" cy="4.75" r="0.95"/>
-            </svg>
-          </button>
+          <span id="status">Pronto</span>
         </div>
-        <span id="status">Pronto</span>
-      </div>
-      <!-- seletor de temas: montado pelo renderer.js a partir de themes.js -->
-      <div class="theme-menu" id="theme-menu" role="menu" aria-label="Temas" hidden></div>
-    </section>
+      </section>
+
+      <section class="tools">
+        <button class="dash-btn" id="theme-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" title="Trocar tema">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 1.75a6.25 6.25 0 1 0 0 12.5c.85 0 1.35-.55 1.35-1.25 0-.4-.2-.7-.4-.95-.2-.28-.38-.55-.38-.95 0-.72.58-1.3 1.3-1.3h1.55a2.83 2.83 0 0 0 2.83-2.83C14.25 4.15 11.45 1.75 8 1.75Z"/>
+            <circle class="dot" cx="4.85" cy="7.6" r="1.1"/>
+            <circle class="dot" cx="6.5" cy="4.75" r="1.1"/>
+            <circle class="dot" cx="9.75" cy="4.75" r="1.1"/>
+          </svg>
+          <span>Tema</span>
+        </button>
+        <button class="dash-btn" id="vault-btn" type="button" aria-pressed="false" title="Abrir cofre de senhas">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2.75" y="7" width="10.5" height="7.25" rx="1.75"/>
+            <path d="M5 7V5a3 3 0 0 1 6 0v2"/>
+            <path d="M8 9.75v1.75"/>
+          </svg>
+          <span>Cofre</span>
+        </button>
+        <!-- seletor de temas: montado pelo renderer.js a partir de themes.js -->
+        <div class="theme-menu" id="theme-menu" role="menu" aria-label="Temas" hidden></div>
+      </section>
+    </div>
 
     <section class="cmd">
       <input id="cmd" type="text" placeholder="Diga ao ULTRON o que fazer" autocomplete="off" spellcheck="false">
@@ -54,14 +67,6 @@
           <rect x="1.75" y="10.25" width="5.5" height="4" rx="1.5"/>
         </svg>
         <span>Painel</span>
-      </button>
-      <button class="dash-btn" id="vault-btn" type="button" aria-pressed="false" title="Abrir cofre de senhas">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect x="2.75" y="7" width="10.5" height="7.25" rx="1.75"/>
-          <path d="M5 7V5a3 3 0 0 1 6 0v2"/>
-          <path d="M8 9.75v1.75"/>
-        </svg>
-        <span>Cofre</span>
       </button>
       <div class="meter"><span>CPU</span><i><b id="cpu-bar"></b></i><em id="cpu">--</em></div>
       <div class="meter"><span>RAM</span><i><b id="ram-bar"></b></i><em id="ram">--</em></div>
