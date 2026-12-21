@@ -27,8 +27,7 @@ window.ultron.onStats((stats) => {
   }
 });
 
-/* ---- comando ---- */
-const input = $('cmd');
+/* ---- status ao lado do nome ---- */
 const orb = $('orb');
 const status = $('status');
 let statusTimer = null;
@@ -39,27 +38,29 @@ function setStatus(text, ms) {
   if (ms) statusTimer = setTimeout(() => (status.textContent = 'Pronto'), ms);
 }
 
-input.addEventListener('keydown', async (e) => {
-  if (e.key === 'Escape') return input.blur();
-  if (e.key !== 'Enter') return;
-
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-
-  orb.dataset.state = 'busy';
-  setStatus('Pensando…');
-  try {
-    const res = await window.ultron.submit(text);
-    setStatus(res.message, 4000);
-  } catch {
-    setStatus('Algo deu errado', 4000);
-  } finally {
-    orb.dataset.state = '';
-  }
+/* ---- Central ULTRON: o símbolo no centro da barra (ou Ctrl+Alt+U) ---- */
+const centralBtn = $('central-btn');
+centralBtn.addEventListener('click', () => window.ultron.toggleCentral());
+window.ultron.onCentral((open) => {
+  centralBtn.setAttribute('aria-pressed', String(open));
+  centralBtn.title = open ? 'Fechar Central ULTRON (Ctrl+Alt+U)' : 'Abrir Central ULTRON (Ctrl+Alt+U)';
 });
 
-window.ultron.onFocusInput(() => input.focus());
+// O que a Central está fazendo aparece no status da barra.
+const VOICE = {
+  idle: 'Pronto',
+  listening: 'Ouvindo',
+  voice: 'Voz detectada',
+  transcribing: 'Transcrevendo…',
+  thinking: 'Pensando…',
+  speaking: 'Falando…'
+};
+window.ultron.onVoice((state) => {
+  const key = VOICE[state] ? state : 'idle';
+  setStatus(VOICE[key]);
+  centralBtn.dataset.voice = key;
+  orb.dataset.state = key === 'thinking' || key === 'transcribing' ? 'busy' : '';
+});
 
 /* ---- painel: só abre por aqui (ou pela bandeja) ---- */
 const dashBtn = $('dash-btn');
@@ -69,7 +70,7 @@ window.ultron.onDashboard((open) => {
   dashBtn.title = open ? 'Fechar painel' : 'Abrir painel';
 });
 
-/* ---- cofre de senhas: botão à esquerda do campo de comando ---- */
+/* ---- cofre de senhas: botão à esquerda do símbolo da Central ---- */
 const vaultBtn = $('vault-btn');
 vaultBtn.addEventListener('click', () => window.ultron.toggleVault());
 window.ultron.onVault((open) => {
@@ -152,12 +153,11 @@ window.addEventListener('blur', () => closeThemeMenu());
 document.addEventListener('ultron:theme', markTheme);
 buildThemeMenu();
 
-/* ---- campo de comando no centro exato da barra ----
+/* ---- símbolo da Central no centro exato da barra ----
    As duas laterais do grid usam o mesmo mínimo (--side): a maior largura de
    conteúdo entre a esquerda (identidade + Tema + Cofre) e a direita (Wallpaper,
    Painel, CPU, RAM, relógio). Com mínimos iguais o grid deixa as duas iguais,
-   então o campo fica no meio em qualquer largura de tela; em tela estreita quem
-   encolhe é o campo. Remede quando qualquer lado muda (fonte, status, tema). */
+   então o símbolo fica no meio em qualquer largura de tela. Remede quando qualquer lado muda (fonte, status, tema). */
 const barEl = document.querySelector('.bar');
 const sideL = document.querySelector('.side-l');
 const whoEl = document.querySelector('.who');

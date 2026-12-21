@@ -45,16 +45,18 @@ test('o executável empacotado abre a barra e responde', async () => {
 
     const bar = await app.firstWindow();
     await expect(bar).toHaveTitle('ULTRON');
-    await expect(bar.locator('#cmd')).toBeVisible();
+    await expect(bar.locator('#central-btn')).toBeVisible();
     await expect(bar.locator('#status')).toHaveText('Pronto');
 
     // CPU e RAM chegam do processo principal a cada 2 s: prova que o IPC funciona.
     await expect(bar.locator('#cpu')).not.toHaveText('--', { timeout: 10_000 });
 
-    // Comando: sem Claude conectado, o app responde com o aviso de brain.js.
-    await bar.locator('#cmd').fill('teste');
-    await bar.locator('#cmd').press('Enter');
-    await expect(bar.locator('#status')).toContainText('Claude', { timeout: 10_000 });
+    // O símbolo do centro abre e fecha a Central (o resto dela: tests/central.spec.js).
+    const [hud] = await Promise.all([app.waitForEvent('window'), bar.locator('#central-btn').click()]);
+    await expect(hud).toHaveTitle('ULTRON · Central');
+    await expect(bar.locator('#central-btn')).toHaveAttribute('aria-pressed', 'true');
+    await hud.locator('#close').click({ noWaitAfter: true }).catch(() => {});
+    await expect(bar.locator('#central-btn')).toHaveAttribute('aria-pressed', 'false');
 
     // A barra tem 36 px e ocupa a largura toda da tela principal. (A posição vertical
     // não é checada: se outro ULTRON já reservou o topo, o Windows empilha a barra logo abaixo.)

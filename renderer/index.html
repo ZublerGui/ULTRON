@@ -11,7 +11,7 @@
     <i class="edge edge-l"></i>
     <i class="edge edge-r"></i>
 
-    <!-- lado esquerdo: identidade e, colados no campo de comando, Tema e Cofre -->
+    <!-- lado esquerdo: identidade e, colados no símbolo da Central, Tema e Cofre -->
     <div class="side-l">
       <section class="who">
         <!-- a imagem vem do tema ativo (renderer/themes/themes.js) -->
@@ -41,9 +41,16 @@
       </section>
     </div>
 
+    <!-- centro exato: o símbolo que abre a Central ULTRON (HUD, voz e Claude) -->
     <section class="cmd">
-      <input id="cmd" type="text" placeholder="Diga ao ULTRON o que fazer" autocomplete="off" spellcheck="false">
-      <kbd>Ctrl+Alt+U</kbd>
+      <button class="core-btn" id="central-btn" type="button" aria-pressed="false" aria-label="Central ULTRON" title="Abrir Central ULTRON (Ctrl+Alt+U)">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <circle class="core-halo" cx="16" cy="16" r="10"/>
+          <path class="core-ring" d="M17.74 3.62A12.5 12.5 0 0 1 25.85 8.30M27.59 11.32A12.5 12.5 0 0 1 27.59 20.68M25.85 23.70A12.5 12.5 0 0 1 17.74 28.38M14.26 28.38A12.5 12.5 0 0 1 6.15 23.70M4.41 20.68A12.5 12.5 0 0 1 4.41 11.32M6.15 8.30A12.5 12.5 0 0 1 14.26 3.62"/>
+          <polygon class="core-hex" points="16,8.8 22.24,12.4 22.24,19.6 16,23.2 9.76,19.6 9.76,12.4"/>
+          <circle class="core-dot" cx="16" cy="16" r="3.1"/>
+        </svg>
+      </button>
     </section>
 
     <section class="sys">

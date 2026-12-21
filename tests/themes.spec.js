@@ -1,4 +1,4 @@
-// Layout da barra (Tema e Cofre à esquerda do campo de comando, campo no centro
+// Layout da barra (Tema e Cofre à esquerda do símbolo da Central, símbolo no centro
 // exato), vidro neutro com os acentos do tema e seletor de temas, no executável
 // empacotado (dist/win-unpacked/ULTRON.exe). Pasta de dados isolada
 // (--user-data-dir) e a entrada de inicialização do Windows salva antes e
@@ -88,7 +88,7 @@ async function shoot(bar, name) {
   for (const [wall, bg] of Object.entries(WALLPAPERS)) {
     await backdrop(bar, bg);
     await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-${wall}.png`) });
-    // zoom do lado esquerdo: imagem, nome, Tema, Cofre e o começo do campo
+    // zoom do lado esquerdo: imagem, nome, Tema, Cofre e o símbolo da Central
     await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-${wall}-esquerda.png`), clip: { x: 0, y: 0, width: cmd.x + 120, height: 36 } });
   }
   await backdrop(bar, null);
@@ -164,6 +164,8 @@ async function expectThemeButtonEmblem(bar, theme) {
 async function expectMenuEmblems(bar, active) {
   const items = bar.locator('#theme-menu .theme-item');
   await expect(items).toHaveCount(2);
+  // mede depois da animação de entrada (o deslize deixa resíduos de subpixel nas medidas)
+  await bar.locator('#theme-menu').evaluate((m) => Promise.all(m.getAnimations().map((a) => a.finished)));
   for (const id of ['sharingan', 'dharmachakra']) {
     const item = bar.locator(`#theme-menu [data-theme-id="${id}"]`);
     await expect(item.locator('svg')).toHaveCount(1);
@@ -369,7 +371,7 @@ async function expectNeutralGlass(bar) {
 
 test.skip(process.platform !== 'win32', 'O ULTRON é só para Windows');
 
-test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botão Tema com o emblema, temas trocam, giram e ficam salvos', async () => {
+test('Tema e Cofre antes do símbolo centralizado da Central, vidro com acentos do tema, botão Tema com o emblema, temas trocam, giram e ficam salvos', async () => {
   expect(fs.existsSync(EXE), `rode "npm run dist:win" antes (faltando ${EXE})`).toBe(true);
 
   const savedRun = readRunEntry();
@@ -379,7 +381,7 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
 
   try {
     let bar = await app.firstWindow();
-    await expect(bar.locator('#cmd')).toBeVisible();
+    await expect(bar.locator('#central-btn')).toBeVisible();
 
     /* ---- ordem: [imagem ULTRON] ... [Tema][Cofre][campo] ... [Wallpaper][Painel] CPU RAM relógio ---- */
     expect(await bar.locator('.side-l .dash-btn').evaluateAll((els) => els.map((e) => e.id))).toEqual(['theme-btn', 'vault-btn']);
@@ -388,12 +390,12 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
       const who = await rect(bar, '.who .id');
       const tema = await rect(bar, '#theme-btn');
       const cofre = await rect(bar, '#vault-btn');
-      const cmd = await rect(bar, '#cmd');
+      const cmd = await rect(bar, '#central-btn');
       const wall = await rect(bar, '#wall-btn');
       expect(who.right).toBeLessThan(tema.left);
       expect(tema.right).toBeLessThan(cofre.left);
       expect(cofre.left - tema.right).toBeLessThan(12);
-      // Cofre logo antes do campo
+      // Cofre logo antes do símbolo
       expect(cofre.right).toBeLessThan(cmd.left);
       expect(cmd.left - cofre.right).toBeLessThan(24);
       expect(cmd.right).toBeLessThan(wall.left);
@@ -428,17 +430,16 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
       expect(eye.bottom).toBeLessThanOrEqual(36);
     }
 
-    /* ---- campo de comando no centro exato da barra, em várias larguras ---- */
+    /* ---- símbolo da Central no centro exato da barra, em várias larguras ---- */
     for (const width of [1366, 1536, 1920, 2560]) {
       await emulateWidth(app, width);
       await expect.poll(() => bar.evaluate(() => innerWidth)).toBe(width);
       await bar.waitForTimeout(150);
       const barBox = await rect(bar, '.bar');
-      const cmd = await rect(bar, '#cmd');
+      const cmd = await rect(bar, '#central-btn');
       const center = (cmd.left + cmd.right) / 2;
       expect(Math.abs(center - (barBox.left + barBox.right) / 2), `centro em ${width}px`).toBeLessThan(3);
-      expect(cmd.width, `largura do campo em ${width}px`).toBeGreaterThan(240);
-      expect(cmd.width).toBeLessThanOrEqual(480);
+      expect(cmd.width, `largura do símbolo em ${width}px`).toBeLessThanOrEqual(32);
       // nada se sobrepõe e nada sai da tela
       expect((await rect(bar, '#vault-btn')).right).toBeLessThan(cmd.left);
       expect((await rect(bar, '#wall-btn')).left).toBeGreaterThan(cmd.right);
@@ -598,7 +599,7 @@ test('Tema e Cofre antes do campo centralizado, vidro com acentos do tema, botã
 
     app = await launch();
     bar = await app.firstWindow();
-    await expect(bar.locator('#cmd')).toBeVisible();
+    await expect(bar.locator('#central-btn')).toBeVisible();
     await expect(bar.locator('html')).toHaveAttribute('data-theme', 'dharmachakra');
     await expect(bar.locator('#orb svg[data-emblem="dharmachakra"]')).toHaveCount(1);
     await expect(bar.locator('#theme-btn svg[data-emblem="dharmachakra"]')).toHaveCount(1);

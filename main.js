@@ -6,24 +6,27 @@ const { openWallpaperEngine } = require('./wallpaper');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
-const { ask } = require('./brain');
 const { attachAppBar } = require('./appbar');
 const { setupDashboard } = require('./dashboard');
 const { setupVault } = require('./vault');
+const { setupCentral, registerScheme } = require('./central');
 
 const APP_NAME = 'ULTRON';
 const BAR_HEIGHT = 36;                 // a barra de tarefas do Windows 11 tem 48
-const SHORTCUT = 'Control+Alt+U';      // foca o campo de comando de qualquer lugar
+const SHORTCUT = 'Control+Alt+U';      // abre/fecha a Central ULTRON de qualquer lugar
 const ICON = path.join(__dirname, 'assets', 'icon.png');
 
 app.setName(APP_NAME);
 if (process.platform === 'win32') app.setAppUserModelId('com.ultron.bar');
+// protocolo ultron:// da Central (precisa ser registrado antes do app ficar pronto)
+registerScheme();
 
 let win = null;
 let tray = null;
 let appBar = null;
 let dashboard = null;
 let vault = null;
+let central = null;
 let latestStats = { cpu: 0, ram: 0 };
 
 function createWindow() {
@@ -83,11 +86,10 @@ function createWindow() {
   screen.on('display-metrics-changed', () => dashboard && dashboard.fit());
 }
 
-function showAndFocus() {
+function showBar() {
   if (!win) return;
-  win.show();
-  win.focus();
-  win.webContents.send('ultron:focus-input');
+  if (!win.isVisible()) appBar.refresh();
+  win.showInactive();
 }
 
 // Ocultar a barra também devolve o espaço do topo para as outras janelas.
@@ -136,6 +138,7 @@ function createTray() {
   tray.on('click', toggleBar);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Mostrar ou ocultar a barra', click: toggleBar },
+    { label: 'Abrir Central ULTRON', click: () => central && central.show() },
     { label: 'Abrir painel', click: () => dashboard && dashboard.show() },
     { label: 'Abrir cofre de senhas', click: () => vault && vault.show() },
     {
@@ -195,10 +198,9 @@ function startStats() {
 }
 
 function main() {
-  app.on('second-instance', showAndFocus);
+  app.on('second-instance', showBar);
 
   app.whenReady().then(() => {
-    ipcMain.handle('ultron:submit', (_e, text) => ask(String(text || '')));
     setupTheme();
     createWindow();
     dashboard = setupDashboard({
@@ -213,10 +215,17 @@ function main() {
       onState: (open) => { if (win && !win.isDestroyed()) win.webContents.send('ultron:vault', open); }
     });
     ipcMain.on('ultron:vault-toggle', (e) => { if (win && e.sender === win.webContents) vault.toggle(); });
+    const toBar = (channel, value) => { if (win && !win.isDestroyed()) win.webContents.send(channel, value); };
+    central = setupCentral({
+      icon: ICON,
+      onState: (open) => toBar('ultron:central', open),
+      onVoice: (state) => toBar('ultron:voice', state)   // Ouvindo/Pensando/Falando no status da barra
+    });
+    ipcMain.on('ultron:central-toggle', (e) => { if (win && e.sender === win.webContents) central.toggle(); });
     createTray();
     startStats();
     setupAutostart();
-    globalShortcut.register(SHORTCUT, showAndFocus);
+    globalShortcut.register(SHORTCUT, () => central.toggle());
   });
 
   app.on('will-quit', () => {

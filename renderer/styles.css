@@ -91,10 +91,10 @@ html, body {
   isolation: isolate;
   height: 100%;
   display: grid;
-  /* O campo de comando fica no centro exato: as duas laterais têm o MESMO mínimo
+  /* O símbolo da Central fica no centro exato: as duas laterais têm o MESMO mínimo
      (--side, a maior das duas larguras de conteúdo, medida pelo renderer.js),
-     então o grid as deixa sempre iguais. Em tela estreita quem cede é o campo. */
-  grid-template-columns: minmax(var(--side, 0px), 1fr) minmax(0, 480px) minmax(var(--side, 0px), 1fr);
+     então o grid as deixa sempre iguais. */
+  grid-template-columns: minmax(var(--side, 0px), 1fr) auto minmax(var(--side, 0px), 1fr);
   column-gap: 16px;
   align-items: center;
   padding: 0 24px;
@@ -281,49 +281,83 @@ html, body {
   color: var(--muted);
 }
 
-/* ---------- centro: comando (um canal lapidado no vidro) ---------- */
+/* ---------- centro: o símbolo da Central ULTRON ----------
+   Um núcleo pequeno: anel de seis arcos (gira devagar), hexágono e o ponto de
+   energia no meio, nas cores do tema. Pulsa enquanto a Central ouve ou fala. */
 .cmd {
-  position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
 }
-.cmd input {
-  width: 100%;
-  height: 24px;
-  padding: 0 84px 0 14px;
-  border-radius: 12px;
-  border: 1px solid var(--field-border);
-  background: var(--field-bg);
-  box-shadow: var(--field-shadow);
-  color: var(--text);
-  font: 12px var(--font-ui);
-  text-shadow: var(--field-text-shadow);
-  outline: none;
-  user-select: text;
-  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+.core-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--ctl-border);
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 62%),
+    var(--field-bg);
+  box-shadow: var(--field-shadow), 0 0 8px color-mix(in srgb, var(--primary) 25%, transparent);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
-.cmd input::placeholder { color: var(--muted); }
-.cmd input:focus {
-  border-color: var(--focus);
-  background: var(--field-bg-focus);
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--focus) 22%, transparent),
-    inset 0 1px 3px rgba(0, 0, 0, 0.3);
+.core-btn svg { width: 24px; height: 24px; overflow: visible; }
+.core-ring {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transform-origin: 16px 16px;
+  animation: core-spin 14s linear infinite;
+  filter: drop-shadow(0 0 1.5px var(--glow-strong));
 }
-.cmd kbd {
-  position: absolute;
-  right: 6px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--kbd-border);
-  background: var(--kbd-bg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 1px rgba(0, 0, 0, 0.2);
-  font: 10px/1.2 var(--font-num);
-  color: var(--muted);
-  pointer-events: none;
-  transition: opacity 0.15s;
+.core-hex {
+  fill: color-mix(in srgb, var(--primary) 14%, transparent);
+  stroke: var(--secondary);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  opacity: 0.9;
 }
-.cmd:focus-within kbd { opacity: 0; }
+.core-dot {
+  fill: var(--secondary);
+  transform-origin: 16px 16px;
+  filter: drop-shadow(0 0 2px var(--secondary)) drop-shadow(0 0 4px var(--glow-strong));
+  animation: core-breathe 3.2s ease-in-out infinite;
+}
+.core-halo {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 0.6;
+  opacity: 0;
+  transform-origin: 16px 16px;
+}
+.core-btn:hover {
+  border-color: var(--ctl-border-hover);
+  box-shadow: var(--field-shadow), 0 0 12px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+.core-btn:hover .core-ring { animation-duration: 3s; }
+.core-btn:active { transform: scale(0.96); }
+.core-btn:focus-visible { outline: none; border-color: var(--focus); }
+/* Central aberta */
+.core-btn[aria-pressed='true'] {
+  border-color: var(--ctl-on-border);
+  box-shadow: var(--field-shadow), 0 0 14px color-mix(in srgb, var(--primary) 60%, transparent);
+}
+/* ouvindo / voz / falando: o halo pulsa para fora; pensando: o anel acelera */
+.core-btn[data-voice='listening'] .core-halo,
+.core-btn[data-voice='voice'] .core-halo,
+.core-btn[data-voice='speaking'] .core-halo { animation: core-pulse 1.6s ease-out infinite; }
+.core-btn[data-voice='voice'] .core-halo,
+.core-btn[data-voice='speaking'] .core-halo { animation-duration: 0.7s; }
+.core-btn[data-voice='thinking'] .core-ring,
+.core-btn[data-voice='transcribing'] .core-ring { animation-duration: 1.1s; }
+@keyframes core-spin { to { transform: rotate(360deg); } }
+@keyframes core-breathe { 50% { transform: scale(0.72); opacity: 0.8; } }
+@keyframes core-pulse { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(1.55); } }
 
 /* ---------- direita: sistema ---------- */
 .sys {
@@ -440,7 +474,7 @@ html, body {
 .dash-btn[aria-expanded='true'] > svg { color: var(--ctl-on-icon); }
 
 /* seletor de temas: uma fileira de pastilhas que sai à esquerda do botão Tema,
-   na altura da barra (à direita ficam o Cofre e o campo de comando) */
+   na altura da barra (à direita ficam o Cofre e o símbolo da Central) */
 .theme-menu {
   position: absolute;
   top: 50%;
@@ -491,6 +525,6 @@ html, body {
 .theme-item-emblem .eye-pupil { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .eye, .emblem-spin, .eye-pupil, .theme-menu { animation: none; }
-  .meter b, .cmd input, .cmd kbd, .dash-btn { transition: none; }
+  .eye, .emblem-spin, .eye-pupil, .theme-menu, .core-ring, .core-dot, .core-halo { animation: none; }
+  .meter b, .core-btn, .dash-btn { transition: none; }
 }

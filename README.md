@@ -76,8 +76,8 @@ Código: `dashboard/` (processo principal) e `renderer/dashboard/` (interface).
 
 ## Temas
 Layout da barra: imagem e nome ULTRON na ponta esquerda; os botões **Tema** e **Cofre**
-logo antes do campo de comando; o campo no centro exato da barra (em tela estreita
-ele encolhe, mas continua no meio); Wallpaper, Painel, CPU, RAM e relógio à direita.
+logo antes do símbolo da Central; o símbolo no centro exato da barra; Wallpaper, Painel,
+CPU, RAM e relógio à direita.
 
 O botão **Tema** mostra o emblema do tema ativo (parado; quem gira é a imagem ao lado
 do nome) e abre o seletor: uma fileira de pastilhas, uma por tema, que sai à
@@ -90,8 +90,9 @@ cores do cabeçalho e do brilho de fundo (o corpo deles continua escuro por caus
 A barra é sempre vidro fumê transparente (o wallpaper aparece atrás) com texto branco
 e halo escuro, legível sobre fundo claro ou escuro. O tema é só uma pitada de cor: o
 nome ULTRON, a imagem e o brilho dela, o fio de luz embaixo, o ícone, a borda, o hover
-e o estado ligado dos botões (Tema, Cofre, Wallpaper, Painel), o foco do campo e as
-barrinhas de CPU/RAM. Temas que vêm com o app:
+e o estado ligado dos botões (Tema, Cofre, Wallpaper, Painel), o símbolo da Central e as
+barrinhas de CPU/RAM. A Central inteira (HUD, linha de áudio, painéis) usa as mesmas
+cores `--primary` e `--secondary` do tema. Temas que vêm com o app:
 - **Sharingan**: 60% preto, 30% vermelho, 10% laranja (imagem escolhida pelo dono, vetorizada
   em SVG: disco vermelho, pupila vermelha com anel preto, três lâminas pretas e anel fino).
 - **Dharmachakra**: 60% branco, 30% amarelo, 10% azul (roda de oito raios com alças,
@@ -122,12 +123,60 @@ Tudo fica em `renderer/themes/themes.js`: cada tema é um objeto da lista
 Não precisa mexer em mais nada: o seletor se monta sozinho a partir da lista. O primeiro
 tema da lista é o padrão. Rode `npm run dist:win` e `npm run test:e2e`.
 
-## Atalhos
-- Ctrl+Alt+U: foca o campo de comando
-- Ícone da bandeja: mostrar/ocultar, iniciar com o Windows, sair
+## Central ULTRON
+O símbolo no centro da barra (um núcleo com anel de seis arcos), o Ctrl+Alt+U ou
+"Abrir Central ULTRON" na bandeja abrem a Central: um HUD holográfico procedural que
+cobre a área útil da tela, sobre um véu escuro (a área de trabalho aparece de leve).
+Fecha pelo símbolo, pelo X, pelo atalho ou pela tecla Esc; o microfone desliga junto.
 
-## Onde ligar o Claude depois
-Tudo passa por `brain.js` (função `ask`). Troque o corpo dela pela chamada à API.
+- **Núcleo**: anéis de segmentos, marcas, varredura, hexágono e partículas em órbita,
+  tudo desenhado em código (canvas, 60 fps). Acelera pensando, pulsa ouvindo e falando.
+  Em volta do núcleo, um anel deformado pelos graves.
+- **Linha de áudio**: uma linha reta entre os painéis. Em silêncio fica parada; com voz
+  acima do ruído de fundo ela vira a forma de onda do microfone mais uma onda larga
+  empurrada pelos **graves (20–250 Hz)**, que também têm medidor e valor em dB embaixo.
+  Com o ULTRON falando, a linha ondula na cor secundária, no ritmo das palavras.
+- **Detector de voz**: energia acima do ruído de fundo (que se ajusta sozinho), com
+  histerese. Começo da fala: 0,12 s acima do limiar; fim: 0,8 s de silêncio. Trechos com
+  menos de 0,45 s de voz (tecla, tosse) são descartados.
+- **Transcrição**: Whisper (modelo `onnx-community/whisper-base`) rodando no próprio PC,
+  num worker, pela GPU (WebGPU) ou, sem ela, pela CPU. O áudio nunca sai do computador.
+  O modelo (~80 MB) é baixado do Hugging Face na primeira vez e fica em cache.
+- **Claude**: o texto vai para o Claude Opus 5.5 (`brain.js`), em streaming, com esforço
+  baixo (é conversa falada). A resposta aparece aos pedaços na Transcrição e já vai sendo
+  falada frase a frase pela voz pt-BR do Windows, um tom abaixo. Enquanto o ULTRON fala,
+  o microfone não escuta (senão ele ouviria a si mesmo); Esc corta a fala.
+  Falar ou digitar durante uma resposta cancela a anterior. "Nova" zera a conversa
+  (ela também recomeça depois de 30 min parada).
+- **Painéis**: só o que não está no Painel: Enlace Claude (status, modelo, credencial,
+  latência, tokens, turnos), Sinal (microfone, voz, graves, ruído de fundo, transcrição,
+  voz do ULTRON) e a Transcrição da conversa. Embaixo, um campo para digitar.
+- Botões: Microfone (ou tecla M), Voz (respostas faladas ou só texto), Nova, Claude (chave).
+
+### Chave do Claude
+Botão **Claude** na Central: cole uma chave da API da Anthropic (crie em
+console.anthropic.com → API Keys). Ela fica em `%APPDATA%\ULTRON\claude.json`,
+criptografada pelo Windows (safeStorage), e nunca volta para a interface. Sem chave
+salva, o app usa a variável `ANTHROPIC_API_KEY` (ou o login do `ant auth login`), se houver.
+O build não leva chave nenhuma: cada pessoa coloca a sua.
+
+### Como funciona por dentro
+- `central/index.js`: janela, IPC, chave e o protocolo `ultron://app/` (serve a pasta
+  `renderer/` com COOP/COEP, assim a página fica isolada e o Whisper usa várias threads).
+  A janela tem sessão própria (`persist:central`): só ela pode pedir o microfone, e só áudio.
+- `brain.js`: a conversa com o Claude (histórico, streaming, erros em português).
+- `renderer/central/`: o HUD (`central.js`), o estilo e o worker do Whisper (`stt-worker.js`).
+- `renderer/central/vendor/`: transformers.js e o ONNX Runtime, copiados do `node_modules`
+  por `scripts/vendor-stt.js` (roda sozinho no `npm start` e no build; fica fora do git).
+
+Testes: `tests/central.spec.js` usa um microfone falso (uma pergunta gravada pela voz do
+Windows) e confere o símbolo, o HUD, o detector de voz, a transcrição e o aviso de chave.
+Com `ULTRON_DEV=1` ele roda direto do código, sem build.
+
+## Atalhos
+- Ctrl+Alt+U: abre/fecha a Central ULTRON
+- Na Central: Esc fecha (ou corta a fala), M liga/desliga o microfone
+- Ícone da bandeja: mostrar/ocultar, Central, Painel, Cofre, iniciar com o Windows, sair
 
 ## O vidro
 A janela é transparente e o vidro inteiro é desenhado em `renderer/styles.css`

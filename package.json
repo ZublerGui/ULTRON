@@ -1,19 +1,20 @@
 {
   "name": "ultron-bar",
-  "version": "0.2.3",
-  "description": "ULTRON: barra de assistente no topo do Windows",
+  "version": "0.3.0",
+  "description": "ULTRON: barra de assistente no topo do Windows, com a Central (voz + Claude)",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win --x64",
-    "dist:win": "node scripts/clean-dist.js && electron-builder --win --x64",
+    "start": "node scripts/vendor-stt.js && electron .",
+    "build": "node scripts/vendor-stt.js && electron-builder --win --x64",
+    "dist:win": "node scripts/clean-dist.js && node scripts/vendor-stt.js && electron-builder --win --x64",
     "release": "npm version patch --no-git-tag-version && npm run dist:win",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "@huggingface/transformers": "^4.3.2"
   },
   "build": {
     "appId": "com.ultron.bar",
@@ -31,6 +32,7 @@
       "wallpaper.js",
       "dashboard/**",
       "vault/**",
+      "central/**",
       "renderer/**",
       "assets/**",
       "!node_modules/koffi/build/koffi/!(win32_x64){,/**/*}",
@@ -70,6 +72,7 @@
     "electron@33.4.11": true
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "koffi": "^2.16.4"
   }
 }

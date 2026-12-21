@@ -25,3 +25,6 @@ playwright-report/
 
 # Screenshots dos testes (tests/themes.spec.js)
 screenshots/
+
+# Whisper da Central (gerado por scripts/vendor-stt.js a partir do node_modules)
+renderer/central/vendor/
