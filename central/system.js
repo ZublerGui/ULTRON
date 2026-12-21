@@ -97,7 +97,8 @@ function createSystemMonitor(onData) {
       const prev = state.netPrev;
       state.netPrev = { at: now, rx: m.rx, tx: m.tx };
       if (!m.n) { state.net = { online: false }; return; }
-      if (!prev || m.rx < prev.rx || m.tx < prev.tx) return;   // primeira leitura ou placa trocada
+      // primeira leitura (ou placa trocada): já mostra a conexão; a velocidade vem na próxima
+      if (!prev || m.rx < prev.rx || m.tx < prev.tx) { state.net = { online: true, name: m.name, link: m.link, down: null, up: null }; return; }
       const sec = (now - prev.at) / 1000;
       const down = (m.rx - prev.rx) / sec;
       const up = (m.tx - prev.tx) / sec;

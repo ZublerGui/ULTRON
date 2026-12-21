@@ -528,12 +528,12 @@ function meter(id, pct) {
 
 // bytes/s -> "3,2 MB/s" (e Mb/s no título, que é como a internet costuma ser medida)
 function rate(bps) {
-  if (bps == null) return '--';
+  if (bps == null) return 'medindo…';
   if (bps < 1024) return `${Math.round(bps)} B/s`;
   if (bps < 1024 ** 2) return `${Math.round(bps / 1024)} KB/s`;
   return `${nf1.format(bps / 1024 ** 2)} MB/s`;
 }
-const mbit = (bps) => `${nf1.format((bps * 8) / 1e6)} Mb/s`;
+const mbit = (bps) => (bps == null ? '' : `${nf1.format((bps * 8) / 1e6)} Mb/s`);
 
 function setCell(id, text, cls, title) {
   const el = $(id);
@@ -576,7 +576,7 @@ api.onSystem((d) => {
     setCell('c-net', 'sem conexão', 'bad');
     setCell('c-down', '--');
     setCell('c-up', '--');
-  } else if (n && n.down != null) {
+  } else if (n) {
     setCell('c-net', `${n.name} · ${String(n.link || '').replace(/\s*bps$/i, 'b/s').replace('.', ',')}`, 'ok', `Conectado por ${n.name}`);
     // "baixando": recebendo forte há alguns segundos (um download, uma atualização, um vídeo)
     setCell('c-down', n.downloading ? `baixando · ${rate(n.down)}` : rate(n.down), n.downloading ? 'ok' : '', mbit(n.down));

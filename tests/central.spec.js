@@ -159,9 +159,10 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
     await expect(hud.locator('#c-cpu')).toHaveText(/^\d+% · \S/, { timeout: 10_000 });
     await expect(hud.locator('#c-ram')).toHaveText(/^[\d,]+ \/ [\d,]+ GB · \d+%$/);
     await expect(hud.locator('#c-disk')).toHaveText(/^[\d,]+ \/ [\d,]+ GB · \d+%$/);
-    await expect(hud.locator('#c-gpu')).not.toHaveText('--', { timeout: 15_000 });
-    await expect(hud.locator('#c-net')).not.toHaveText('--', { timeout: 15_000 });
-    await expect(hud.locator('#c-down')).toHaveText(/B\/s/);
+    // (GPU e internet vêm de processos à parte; o PowerShell demora a abrir com a máquina ocupada)
+    await expect(hud.locator('#c-gpu')).not.toHaveText('--', { timeout: 30_000 });
+    await expect(hud.locator('#c-net')).not.toHaveText('--', { timeout: 30_000 });
+    await expect(hud.locator('#c-down')).toHaveText(/B\/s/, { timeout: 10_000 });
     await expect(hud.locator('#c-up')).toHaveText(/B\/s/);
     console.log('[central] computador:', JSON.stringify(await hud.locator('.pc dd').allTextContents()));
     expect(await hud.locator('#c-ram-m b').evaluate((b) => b.style.transform)).toMatch(/scaleX\(0\.\d+\)/);
