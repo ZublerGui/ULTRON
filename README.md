@@ -75,13 +75,15 @@ Configurações, marcações e tarefas ficam em `%APPDATA%\ULTRON\dashboard.json
 Código: `dashboard/` (processo principal) e `renderer/dashboard/` (interface).
 
 ## Temas
-Layout da barra: imagem e nome ULTRON na ponta esquerda; os botões **Tema** e **Cofre**
-logo antes do símbolo da Central; o símbolo no centro exato da barra; Wallpaper, Painel,
-CPU, RAM e relógio à direita.
+Layout da barra: imagem e nome ULTRON na ponta esquerda e, a uma distância fixa do
+nome, **Wallpaper** e **Cofre**; o símbolo da Central no centro exato da barra; à
+direita **Painel** e **Tema** e, à mesma distância, as informações adicionais: hora e
+dia (`SEG, 21 DEZ`, mesma fonte e cor da hora, um pouco menor). CPU e RAM ficam no Painel.
+A distância é a variável `--group-gap` em `renderer/styles.css`.
 
 O botão **Tema** mostra o emblema do tema ativo (parado; quem gira é a imagem ao lado
 do nome) e abre o seletor: uma fileira de pastilhas, uma por tema, que sai à
-esquerda do botão (na altura da barra). Clique no tema para
+esquerda de Painel/Tema (na altura da barra). Clique no tema para
 trocar; Esc, clicar fora ou trocar de janela fecha o seletor. O tema escolhido fica
 salvo em `%APPDATA%\ULTRON\prefs.json` (chave `theme`) e volta ao reabrir o app.
 Ele vale para a barra inteira e, no Painel e no Cofre, para a imagem, o nome e as
@@ -90,8 +92,7 @@ cores do cabeçalho e do brilho de fundo (o corpo deles continua escuro por caus
 A barra é sempre vidro fumê transparente (o wallpaper aparece atrás) com texto branco
 e halo escuro, legível sobre fundo claro ou escuro. O tema é só uma pitada de cor: o
 nome ULTRON, a imagem e o brilho dela, o fio de luz embaixo, o ícone, a borda, o hover
-e o estado ligado dos botões (Tema, Cofre, Wallpaper, Painel), o símbolo da Central e as
-barrinhas de CPU/RAM. A Central inteira (HUD, linha de áudio, painéis) usa as mesmas
+e o estado ligado dos botões (Tema, Cofre, Wallpaper, Painel), e o símbolo da Central. A Central inteira (HUD, linha de áudio, painéis) usa as mesmas
 cores `--primary` e `--secondary` do tema. Temas que vêm com o app:
 - **Sharingan**: 60% preto, 30% vermelho, 10% laranja (imagem escolhida pelo dono, vetorizada
   em SVG: disco vermelho, pupila vermelha com anel preto, três lâminas pretas e anel fino).

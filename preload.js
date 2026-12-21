@@ -2,7 +2,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 // Só o que a interface precisa. Nada de Node exposto no renderer.
 contextBridge.exposeInMainWorld('ultron', {
-  onStats: (cb) => ipcRenderer.on('ultron:stats', (_e, data) => cb(data)),
   toggleCentral: () => ipcRenderer.send('ultron:central-toggle'),
   onCentral: (cb) => ipcRenderer.on('ultron:central', (_e, open) => cb(open)),
   onVoice: (cb) => ipcRenderer.on('ultron:voice', (_e, state) => cb(state)),

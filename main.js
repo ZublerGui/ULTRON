@@ -171,7 +171,7 @@ function setupTheme() {
   });
 }
 
-// CPU e RAM para o canto direito da barra
+// CPU e RAM para o Painel (a barra não mostra mais)
 function cpuTimes() {
   return os.cpus().reduce((acc, c) => {
     const t = c.times;
@@ -191,9 +191,6 @@ function startStats() {
     const cpu = total > 0 ? Math.round(100 * (1 - idle / total)) : 0;
     const ram = Math.round(100 * (1 - os.freemem() / os.totalmem()));
     latestStats = { cpu, ram };   // o painel lê daqui quando está aberto
-    // Barra oculta: não gasta IPC nem repintura.
-    if (!win || win.isDestroyed() || !win.isVisible()) return;
-    win.webContents.send('ultron:stats', latestStats);
   }, 2000);
 }
 

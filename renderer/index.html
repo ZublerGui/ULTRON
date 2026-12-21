@@ -11,8 +11,8 @@
     <i class="edge edge-l"></i>
     <i class="edge edge-r"></i>
 
-    <!-- lado esquerdo: identidade e, colados no símbolo da Central, Tema e Cofre -->
-    <div class="side-l">
+    <!-- esquerda: identidade e, a uma distância fixa do nome, Wallpaper e Cofre -->
+    <div class="side side-l">
       <section class="who">
         <!-- a imagem vem do tema ativo (renderer/themes/themes.js) -->
         <div class="eye" id="orb" aria-hidden="true"></div>
@@ -23,10 +23,13 @@
       </section>
 
       <section class="tools">
-        <button class="dash-btn" id="theme-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" title="Trocar tema">
-          <!-- o emblema do tema ativo (o mesmo da imagem ao lado do nome), parado -->
-          <span class="theme-emblem" aria-hidden="true"></span>
-          <span>Tema</span>
+        <button class="dash-btn" id="wall-btn" type="button" title="Abrir Wallpaper Engine">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"/>
+            <path d="M1.75 11.25L5.5 7.5L8.5 10.5L10.25 8.75L14.25 12.75"/>
+            <circle cx="10.75" cy="5.75" r="1.1"/>
+          </svg>
+          <span>Wallpaper</span>
         </button>
         <button class="dash-btn" id="vault-btn" type="button" aria-pressed="false" title="Abrir cofre de senhas">
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -36,8 +39,6 @@
           </svg>
           <span>Cofre</span>
         </button>
-        <!-- seletor de temas: montado pelo renderer.js a partir de themes.js -->
-        <div class="theme-menu" id="theme-menu" role="menu" aria-label="Temas" hidden></div>
       </section>
     </div>
 
@@ -53,28 +54,32 @@
       </button>
     </section>
 
-    <section class="sys">
-      <button class="dash-btn" id="wall-btn" type="button" title="Abrir Wallpaper Engine">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"/>
-          <path d="M1.75 11.25L5.5 7.5L8.5 10.5L10.25 8.75L14.25 12.75"/>
-          <circle cx="10.75" cy="5.75" r="1.1"/>
-        </svg>
-        <span>Wallpaper</span>
-      </button>
-      <button class="dash-btn" id="dash-btn" type="button" aria-pressed="false" title="Abrir painel">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect x="1.75" y="1.75" width="5.5" height="7" rx="1.5"/>
-          <rect x="8.75" y="1.75" width="5.5" height="4" rx="1.5"/>
-          <rect x="8.75" y="7.25" width="5.5" height="7" rx="1.5"/>
-          <rect x="1.75" y="10.25" width="5.5" height="4" rx="1.5"/>
-        </svg>
-        <span>Painel</span>
-      </button>
-      <div class="meter"><span>CPU</span><i><b id="cpu-bar"></b></i><em id="cpu">--</em></div>
-      <div class="meter"><span>RAM</span><i><b id="ram-bar"></b></i><em id="ram">--</em></div>
-      <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
-    </section>
+    <!-- direita: Painel e Tema, à mesma distância das informações adicionais -->
+    <div class="side side-r">
+      <section class="tools">
+        <button class="dash-btn" id="dash-btn" type="button" aria-pressed="false" title="Abrir painel">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.75" y="1.75" width="5.5" height="7" rx="1.5"/>
+            <rect x="8.75" y="1.75" width="5.5" height="4" rx="1.5"/>
+            <rect x="8.75" y="7.25" width="5.5" height="7" rx="1.5"/>
+            <rect x="1.75" y="10.25" width="5.5" height="4" rx="1.5"/>
+          </svg>
+          <span>Painel</span>
+        </button>
+        <button class="dash-btn" id="theme-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-menu" title="Trocar tema">
+          <!-- o emblema do tema ativo (o mesmo da imagem ao lado do nome), parado -->
+          <span class="theme-emblem" aria-hidden="true"></span>
+          <span>Tema</span>
+        </button>
+        <!-- seletor de temas: montado pelo renderer.js a partir de themes.js -->
+        <div class="theme-menu" id="theme-menu" role="menu" aria-label="Temas" hidden></div>
+      </section>
+
+      <!-- informações adicionais: hora e dia -->
+      <section class="sys">
+        <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
+      </section>
+    </div>
   </div>
   <script src="themes/themes.js"></script>
   <script src="themes/theme.js"></script>

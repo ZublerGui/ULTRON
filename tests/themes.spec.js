@@ -88,8 +88,11 @@ async function shoot(bar, name) {
   for (const [wall, bg] of Object.entries(WALLPAPERS)) {
     await backdrop(bar, bg);
     await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-${wall}.png`) });
-    // zoom do lado esquerdo: imagem, nome, Tema, Cofre e o símbolo da Central
+    // zoom dos dois lados: imagem, nome, Wallpaper, Cofre e o símbolo da Central;
+    // o símbolo, Painel, Tema e as informações adicionais
     await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-${wall}-esquerda.png`), clip: { x: 0, y: 0, width: cmd.x + 120, height: 36 } });
+    const w = await bar.evaluate(() => innerWidth);
+    await bar.screenshot({ path: path.join(SHOTS, `barra-${name}-${wall}-direita.png`), clip: { x: cmd.x - 120, y: 0, width: w - cmd.x + 120, height: 36 } });
   }
   await backdrop(bar, null);
 }
@@ -371,7 +374,7 @@ async function expectNeutralGlass(bar) {
 
 test.skip(process.platform !== 'win32', 'O ULTRON é só para Windows');
 
-test('Tema e Cofre antes do símbolo centralizado da Central, vidro com acentos do tema, botão Tema com o emblema, temas trocam, giram e ficam salvos', async () => {
+test('Wallpaper e Cofre perto do nome, Painel e Tema perto da hora, símbolo da Central no centro, vidro com acentos do tema, botão Tema com o emblema, temas trocam, giram e ficam salvos', async () => {
   expect(fs.existsSync(EXE), `rode "npm run dist:win" antes (faltando ${EXE})`).toBe(true);
 
   const savedRun = readRunEntry();
@@ -383,22 +386,66 @@ test('Tema e Cofre antes do símbolo centralizado da Central, vidro com acentos 
     let bar = await app.firstWindow();
     await expect(bar.locator('#central-btn')).toBeVisible();
 
-    /* ---- ordem: [imagem ULTRON] ... [Tema][Cofre][campo] ... [Wallpaper][Painel] CPU RAM relógio ---- */
-    expect(await bar.locator('.side-l .dash-btn').evaluateAll((els) => els.map((e) => e.id))).toEqual(['theme-btn', 'vault-btn']);
-    expect(await bar.locator('.sys .dash-btn').evaluateAll((els) => els.map((e) => e.id))).toEqual(['wall-btn', 'dash-btn']);
-    {
-      const who = await rect(bar, '.who .id');
-      const tema = await rect(bar, '#theme-btn');
+    /* ---- ordem: [imagem ULTRON] [Wallpaper][Cofre] ... (símbolo) ... [Painel][Tema] [hora SEG, 21 DEZ] ---- */
+    expect(await bar.locator('.side-l .dash-btn').evaluateAll((els) => els.map((e) => e.id))).toEqual(['wall-btn', 'vault-btn']);
+    expect(await bar.locator('.side-r .dash-btn').evaluateAll((els) => els.map((e) => e.id))).toEqual(['dash-btn', 'theme-btn']);
+    // CPU e RAM saíram da barra (continuam no Painel)
+    await expect(bar.locator('#cpu, #ram, .meter')).toHaveCount(0);
+    const measureLayout = async () => {
+      const name = await rect(bar, '.who .id strong');
+      const status = await rect(bar, '#status');
+      const wall = await rect(bar, '#wall-btn');
       const cofre = await rect(bar, '#vault-btn');
       const cmd = await rect(bar, '#central-btn');
-      const wall = await rect(bar, '#wall-btn');
-      expect(who.right).toBeLessThan(tema.left);
-      expect(tema.right).toBeLessThan(cofre.left);
-      expect(cofre.left - tema.right).toBeLessThan(12);
-      // Cofre logo antes do símbolo
-      expect(cofre.right).toBeLessThan(cmd.left);
-      expect(cmd.left - cofre.right).toBeLessThan(24);
-      expect(cmd.right).toBeLessThan(wall.left);
+      const painel = await rect(bar, '#dash-btn');
+      const tema = await rect(bar, '#theme-btn');
+      const time = await rect(bar, '#time');
+      return { name, status, wall, cofre, cmd, painel, tema, time, left: wall.left - name.right, right: time.left - tema.right };
+    };
+    {
+      const m = await measureLayout();
+      // a mesma distância dos dois lados: nome -> Wallpaper e Tema -> hora
+      expect(m.left, 'nome ULTRON -> Wallpaper').toBeGreaterThan(20);
+      expect(m.left).toBeLessThan(40);
+      expect(Math.abs(m.left - m.right), `distâncias ${m.left} x ${m.right}`).toBeLessThan(1.5);
+      // botões de cada par juntos
+      expect(m.cofre.left - m.wall.right).toBeGreaterThan(0);
+      expect(m.cofre.left - m.wall.right).toBeLessThan(12);
+      expect(m.tema.left - m.painel.right).toBeGreaterThan(0);
+      expect(m.tema.left - m.painel.right).toBeLessThan(12);
+      // o símbolo continua sozinho no meio
+      expect(m.cofre.right).toBeLessThan(m.cmd.left);
+      expect(m.cmd.right).toBeLessThan(m.painel.left);
+      // o status não passa do Wallpaper
+      expect(m.status.right).toBeLessThan(m.wall.left);
+      console.log('[medidas] distâncias', JSON.stringify({ left: m.left, right: m.right }));
+    }
+    // status longo não empurra os botões: corta com reticências
+    {
+      const before = await rect(bar, '#wall-btn');
+      await bar.locator('#status').evaluate((el) => (el.textContent = 'Transcrevendo… um status bem comprido'));
+      const after = await rect(bar, '#wall-btn');
+      expect(after.left).toBe(before.left);
+      expect((await rect(bar, '#status')).right).toBeLessThan(after.left);
+      await bar.locator('#status').evaluate((el) => (el.textContent = 'Pronto'));
+    }
+
+    /* ---- informações adicionais: hora e "SEG, 21 DEZ", mesma fonte e cor, o dia um pouco menor ---- */
+    {
+      await expect(bar.locator('#date')).toHaveText(/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3}, \d{1,2} [A-ZÇ]{3}$/);
+      await expect(bar.locator('#time')).toHaveText(/^\d{2}:\d{2}$/);
+      const font = (sel) => bar.locator(sel).evaluate((el) => {
+        const c = getComputedStyle(el);
+        return { family: c.fontFamily, weight: c.fontWeight, color: c.color, size: parseFloat(c.fontSize) };
+      });
+      const t = await font('#time');
+      const d = await font('#date');
+      expect({ family: d.family, weight: d.weight, color: d.color }).toEqual({ family: t.family, weight: t.weight, color: t.color });
+      expect(d.size).toBeLessThan(t.size);
+      expect(d.size).toBeGreaterThan(t.size - 4);
+      expect(d.size).toBeGreaterThan(10.5);     // maior que antes
+      const gap = (await rect(bar, '#date')).left - (await rect(bar, '#time')).right;
+      expect(gap, 'folga entre hora e dia').toBeGreaterThanOrEqual(10);
     }
 
     /* ---- Tema e Cofre: ícone + texto, mesmo estilo do Painel ---- */
@@ -440,9 +487,13 @@ test('Tema e Cofre antes do símbolo centralizado da Central, vidro com acentos 
       const center = (cmd.left + cmd.right) / 2;
       expect(Math.abs(center - (barBox.left + barBox.right) / 2), `centro em ${width}px`).toBeLessThan(3);
       expect(cmd.width, `largura do símbolo em ${width}px`).toBeLessThanOrEqual(32);
-      // nada se sobrepõe e nada sai da tela
+      // nada se sobrepõe, as distâncias não mudam e nada sai da tela
       expect((await rect(bar, '#vault-btn')).right).toBeLessThan(cmd.left);
-      expect((await rect(bar, '#wall-btn')).left).toBeGreaterThan(cmd.right);
+      expect((await rect(bar, '#dash-btn')).left).toBeGreaterThan(cmd.right);
+      {
+        const m = await measureLayout();
+        expect(Math.abs(m.left - m.right), `distâncias em ${width}px`).toBeLessThan(1.5);
+      }
       expect((await rect(bar, '#orb')).left).toBeGreaterThanOrEqual(0);
       expect((await rect(bar, '.clock')).right).toBeLessThanOrEqual(width);
     }
@@ -471,17 +522,19 @@ test('Tema e Cofre antes do símbolo centralizado da Central, vidro com acentos 
     await expect(bar.locator('#theme-menu .theme-item')).toHaveText(['Sharingan', 'Dharmachakra']);
     await expect(bar.locator('#theme-menu [data-theme-id="sharingan"]')).toHaveAttribute('aria-checked', 'true');
     await expectMenuEmblems(bar, 'sharingan');
-    // o seletor sai à esquerda do botão Tema, sem cobrir o Cofre nem o campo
+    // o seletor sai à esquerda de Painel/Tema, sem cobrir o Painel nem o símbolo da Central
     {
       const menu = await rect(bar, '#theme-menu');
-      expect(menu.right).toBeLessThanOrEqual((await rect(bar, '#theme-btn')).left);
+      expect(menu.right).toBeLessThanOrEqual((await rect(bar, '#dash-btn')).left);
+      expect(menu.left).toBeGreaterThan((await rect(bar, '#central-btn')).right);
       expect(menu.top).toBeGreaterThanOrEqual(0);
       expect(menu.bottom).toBeLessThanOrEqual(36);
     }
     await bar.waitForTimeout(250);
     await backdrop(bar, WALLPAPERS.escuro);
     const cmdBox = await bar.locator('.cmd').boundingBox();
-    await bar.screenshot({ path: path.join(SHOTS, 'barra-seletor-de-temas.png'), clip: { x: 0, y: 0, width: cmdBox.x + 120, height: 36 } });
+    const barW = await bar.evaluate(() => innerWidth);
+    await bar.screenshot({ path: path.join(SHOTS, 'barra-seletor-de-temas.png'), clip: { x: cmdBox.x - 60, y: 0, width: barW - cmdBox.x + 60, height: 36 } });
     await backdrop(bar, null);
     await bar.keyboard.press('Escape');
     await expect(bar.locator('#theme-menu')).toBeHidden();
@@ -540,7 +593,8 @@ test('Tema e Cofre antes do símbolo centralizado da Central, vidro com acentos 
     await backdrop(bar, WALLPAPERS.escuro);
     {
       const box = await bar.locator('.cmd').boundingBox();
-      await bar.screenshot({ path: path.join(SHOTS, 'barra-seletor-de-temas-dharmachakra.png'), clip: { x: 0, y: 0, width: box.x + 120, height: 36 } });
+      const w = await bar.evaluate(() => innerWidth);
+      await bar.screenshot({ path: path.join(SHOTS, 'barra-seletor-de-temas-dharmachakra.png'), clip: { x: box.x - 60, y: 0, width: w - box.x + 60, height: 36 } });
     }
     await backdrop(bar, null);
     await bar.keyboard.press('Escape');

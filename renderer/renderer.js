@@ -1,31 +1,17 @@
 const $ = (id) => document.getElementById(id);
 
-/* ---- relógio: atualiza só na virada do minuto ---- */
+/* ---- informações adicionais: hora e dia ("SEG, 21 DEZ"), na virada do minuto ---- */
 const timeFmt = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' });
 
 function tick() {
   const now = new Date();
   $('time').textContent = timeFmt.format(now);
-  $('date').textContent = dateFmt.format(now).replace(/\./g, '').replace(' de ', ' ');
+  // "seg., 21 de dez." -> "SEG, 21 DEZ"
+  $('date').textContent = dateFmt.format(now).replace(/\./g, '').replace(' de ', ' ').toUpperCase();
   setTimeout(tick, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
 }
 tick();
-
-/* ---- CPU e RAM ---- */
-const meters = {
-  cpu: [$('cpu'), $('cpu-bar')],
-  ram: [$('ram'), $('ram-bar')]
-};
-
-window.ultron.onStats((stats) => {
-  for (const key in meters) {
-    const [label, bar] = meters[key];
-    label.textContent = stats[key] + '%';
-    // scaleX não força novo layout da barra, só composição
-    bar.style.transform = `scaleX(${stats[key] / 100})`;
-  }
-});
 
 /* ---- status ao lado do nome ---- */
 const orb = $('orb');
@@ -70,7 +56,7 @@ window.ultron.onDashboard((open) => {
   dashBtn.title = open ? 'Fechar painel' : 'Abrir painel';
 });
 
-/* ---- cofre de senhas: botão à esquerda do símbolo da Central ---- */
+/* ---- cofre de senhas: à esquerda, depois do Wallpaper ---- */
 const vaultBtn = $('vault-btn');
 vaultBtn.addEventListener('click', () => window.ultron.toggleVault());
 window.ultron.onVault((open) => {
@@ -81,7 +67,8 @@ window.ultron.onVault((open) => {
 /* ---- Wallpaper Engine (Steam) ---- */
 $('wall-btn').addEventListener('click', async () => {
   const ok = await window.ultron.openWallpaper().catch(() => false);
-  if (!ok) setStatus('Wallpaper Engine não encontrado', 4000);
+  // curto: o status cabe entre o nome e o botão Wallpaper
+  if (!ok) setStatus('Sem Wallpaper', 4000);
 });
 
 /* ---- temas: o botão Tema abre um seletor com todos os temas ---- */
@@ -155,27 +142,29 @@ buildThemeMenu();
 
 /* ---- símbolo da Central no centro exato da barra ----
    As duas laterais do grid usam o mesmo mínimo (--side): a maior largura de
-   conteúdo entre a esquerda (identidade + Tema + Cofre) e a direita (Wallpaper,
-   Painel, CPU, RAM, relógio). Com mínimos iguais o grid deixa as duas iguais,
-   então o símbolo fica no meio em qualquer largura de tela. Remede quando qualquer lado muda (fonte, status, tema). */
+   conteúdo entre a esquerda (identidade, Wallpaper, Cofre) e a direita (Painel,
+   Tema, informações adicionais). Com mínimos iguais o grid deixa as duas iguais,
+   então o símbolo fica no meio em qualquer largura de tela. Remede quando
+   qualquer grupo muda (fonte, tema). */
 const barEl = document.querySelector('.bar');
-const sideL = document.querySelector('.side-l');
-const whoEl = document.querySelector('.who');
-const toolsEl = document.querySelector('.tools');
-const sysEl = document.querySelector('.sys');
+const sides = [...document.querySelectorAll('.side')];
 
 function outerWidth(el) {
   const cs = getComputedStyle(el);
   return el.getBoundingClientRect().width + parseFloat(cs.marginLeft) + parseFloat(cs.marginRight);
 }
 
+function sideWidth(side) {
+  const kids = [...side.children];
+  const gap = parseFloat(getComputedStyle(side).columnGap) || 0;
+  return kids.reduce((sum, el) => sum + outerWidth(el), 0) + gap * Math.max(0, kids.length - 1);
+}
+
 function fitSides() {
-  const gap = parseFloat(getComputedStyle(sideL).columnGap) || 0;
-  const left = outerWidth(whoEl) + gap + outerWidth(toolsEl);
-  const side = Math.ceil(Math.max(left, outerWidth(sysEl)));
+  const side = Math.ceil(Math.max(...sides.map(sideWidth)));
   barEl.style.setProperty('--side', `${side}px`);
 }
 
 const sideWatch = new ResizeObserver(fitSides);
-for (const el of [whoEl, toolsEl, sysEl]) sideWatch.observe(el);
+for (const side of sides) for (const el of side.children) sideWatch.observe(el);
 fitSides();

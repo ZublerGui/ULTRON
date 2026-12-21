@@ -48,8 +48,10 @@ test('o executável empacotado abre a barra e responde', async () => {
     await expect(bar.locator('#central-btn')).toBeVisible();
     await expect(bar.locator('#status')).toHaveText('Pronto');
 
-    // CPU e RAM chegam do processo principal a cada 2 s: prova que o IPC funciona.
-    await expect(bar.locator('#cpu')).not.toHaveText('--', { timeout: 10_000 });
+    // informações adicionais: só hora e dia ("SEG, 21 DEZ"); CPU e RAM ficam no Painel
+    await expect(bar.locator('#time')).toHaveText(/^\d{2}:\d{2}$/);
+    await expect(bar.locator('#date')).toHaveText(/^[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3}, \d{1,2} [A-ZÇ]{3}$/);
+    await expect(bar.locator('#cpu, #ram')).toHaveCount(0);
 
     // O símbolo do centro abre e fecha a Central (o resto dela: tests/central.spec.js).
     const [hud] = await Promise.all([app.waitForEvent('window'), bar.locator('#central-btn').click()]);

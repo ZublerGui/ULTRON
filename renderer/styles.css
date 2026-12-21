@@ -1,6 +1,6 @@
 /* Visual de base: vidro fumê neutro, texto branco. O tema ativo só dá a pitada
    de cor: sobrescreve os acentos (nome, brilho, fio de luz, ícones e bordas dos
-   botões, foco, CPU/RAM) em renderer/themes/themes.js, chave "bar". O vidro e o
+   botões, foco) em renderer/themes/themes.js, chave "bar". O vidro e o
    texto continuam os mesmos em todos os temas, para o wallpaper aparecer atrás. */
 :root {
   --text: #f5f8fb;
@@ -63,10 +63,9 @@
   --kbd-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
   --kbd-border: rgba(255, 255, 255, 0.16);
 
-  /* CPU e RAM */
-  --meter-track: rgba(0, 0, 0, 0.35);
-  --meter-fill: linear-gradient(90deg, rgba(255, 255, 255, 0.5), #fff);
-  --meter-glow: rgba(255, 255, 255, 0.3);
+  /* distância entre o nome ULTRON e Wallpaper/Cofre, e a mesma entre
+     Painel/Tema e as informações adicionais */
+  --group-gap: 28px;
 
   /* seletor de temas */
   --menu-bg: linear-gradient(180deg, rgba(30, 32, 36, 0.97), rgba(12, 13, 15, 0.97));
@@ -190,15 +189,19 @@ html, body {
 .edge-r::before { right: 0; }
 .edge-r::after  { right: 4px; }
 
-/* ---------- esquerda: identidade e, encostados no campo, Tema e Cofre ---------- */
-.side-l {
+/* ---------- laterais ----------
+   esquerda: [imagem ULTRON] --group-gap-- [Wallpaper][Cofre]
+   direita:  [Painel][Tema] --group-gap-- [hora  SEG, 21 DEZ] */
+.side {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  column-gap: 16px;
+  column-gap: var(--group-gap);
   align-self: stretch;
   min-width: 0;
 }
+.side-l { justify-content: flex-start; }
+.side-r { justify-content: flex-end; }
+.side > * { flex: none; }
 
 .who,
 .sys {
@@ -210,7 +213,6 @@ html, body {
 }
 
 .who {
-  flex: none;
   width: max-content;
   display: flex;
   align-items: center;
@@ -219,7 +221,6 @@ html, body {
 
 .tools {
   position: relative;
-  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -258,6 +259,7 @@ html, body {
 .id {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 1px;
   min-width: 0;
 }
@@ -273,7 +275,10 @@ html, body {
   filter: var(--name-shadow);
 }
 .id span {
-  max-width: 220px;
+  /* o status não empurra Wallpaper/Cofre: não conta na largura (só o nome
+     conta) e pode usar o espaço até perto do Wallpaper, depois corta com … */
+  contain: inline-size;
+  width: calc(100% + var(--group-gap) - 6px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -359,60 +364,30 @@ html, body {
 @keyframes core-breathe { 50% { transform: scale(0.72); opacity: 0.8; } }
 @keyframes core-pulse { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(1.55); } }
 
-/* ---------- direita: sistema ---------- */
+/* ---------- direita: informações adicionais (hora e dia) ----------
+   O dia usa a mesma fonte e cor da hora, um pouco menor, com folga entre os dois. */
 .sys {
-  justify-self: end;
-  width: max-content;
   display: flex;
   align-items: center;
-  gap: 16px;
 }
-.meter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
-  color: var(--muted);
-}
-.meter i {
-  width: 34px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--meter-track);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.3), 0 1px 0 rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-.meter b {
-  display: block;
-  height: 100%;
-  background: var(--meter-fill);
-  box-shadow: 0 0 6px var(--meter-glow);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.6s ease;
-}
-.meter em {
-  min-width: 26px;
-  font: normal 11px var(--font-num);
-  color: var(--text);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-/* nada do lado direito quebra linha nem encolhe (com o Cofre, o grupo ficou mais largo) */
-.sys > * { flex: none; }
 .clock {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 12px;
   white-space: nowrap;
-}
-.clock strong {
-  font: 600 15px/1 var(--font-num);
+  font-family: var(--font-num);
+  font-weight: 600;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+.clock strong {
+  font-size: 15px;
+  line-height: 1;
+}
 .clock span {
-  font-size: 10.5px;
-  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.04em;
 }
 
 /* botões da barra (Tema, Cofre, Wallpaper e Painel): uma pastilha de vidro */
@@ -473,8 +448,8 @@ html, body {
 .dash-btn[aria-pressed='true'] > svg,
 .dash-btn[aria-expanded='true'] > svg { color: var(--ctl-on-icon); }
 
-/* seletor de temas: uma fileira de pastilhas que sai à esquerda do botão Tema,
-   na altura da barra (à direita ficam o Cofre e o símbolo da Central) */
+/* seletor de temas: uma fileira de pastilhas que sai à esquerda de Painel/Tema,
+   na altura da barra, por cima do espaço vazio entre eles e o símbolo da Central */
 .theme-menu {
   position: absolute;
   top: 50%;
@@ -526,5 +501,5 @@ html, body {
 
 @media (prefers-reduced-motion: reduce) {
   .eye, .emblem-spin, .eye-pupil, .theme-menu, .core-ring, .core-dot, .core-halo { animation: none; }
-  .meter b, .core-btn, .dash-btn { transition: none; }
+  .core-btn, .dash-btn { transition: none; }
 }

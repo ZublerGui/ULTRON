@@ -10,7 +10,7 @@
 //   bar     variáveis CSS da barra (a lista completa, com o visual neutro de base,
 //           fica no :root de renderer/styles.css). A barra é vidro neutro: o tema
 //           só traz os acentos (nome, brilho, fio de luz, ícones/bordas/hover/ligado
-//           dos botões, foco, CPU/RAM), não pinta o fundo nem o texto.
+//           dos botões, foco), não pinta o fundo nem o texto.
 //   panel   variáveis CSS do Painel e do Cofre (base no :root de renderer/dashboard/dashboard.css)
 //
 // O primeiro tema da lista é o padrão.
@@ -47,9 +47,7 @@ window.ULTRON_THEMES = [
       '--ctl-on-border': '#ff7a1a',
       '--ctl-on-text': '#ffffff',
       '--ctl-on-shadow': 'inset 0 1px 0 rgba(255, 190, 190, 0.6), 0 0 10px rgba(255, 42, 54, 0.45)',
-      '--field-border': 'rgba(255, 42, 54, 0.35)',
-      '--meter-fill': 'linear-gradient(90deg, #a3000d, #ff2a36 80%, #ff7a1a)',
-      '--meter-glow': 'rgba(255, 42, 54, 0.55)'
+      '--field-border': 'rgba(255, 42, 54, 0.35)'
     },
     panel: {
       '--theme-glow': 'rgba(255, 30, 45, 0.55)',
@@ -127,9 +125,7 @@ window.ULTRON_THEMES = [
       '--ctl-on-text': '#ffffff',
       '--ctl-on-icon': '#ffd23d',
       '--ctl-on-shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 8px rgba(31, 99, 224, 0.45)',
-      '--field-border': 'rgba(255, 200, 0, 0.32)',
-      '--meter-fill': 'linear-gradient(90deg, #e0aa00, #ffc800 82%, #4d8af5)',
-      '--meter-glow': 'rgba(255, 200, 0, 0.45)'
+      '--field-border': 'rgba(255, 200, 0, 0.32)'
     },
     panel: {
       '--theme-glow': 'rgba(255, 196, 0, 0.5)',

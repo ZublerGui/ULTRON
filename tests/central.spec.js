@@ -99,10 +99,9 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
       expect(b.width).toBeLessThanOrEqual(32);
       expect(b.top).toBeGreaterThanOrEqual(0);
       expect(b.bottom).toBeLessThanOrEqual(36);
-      // Tema e Cofre continuam logo antes dele, Wallpaper depois
+      // Wallpaper e Cofre à esquerda dele, Painel e Tema à direita
       expect((await rect(bar, '#vault-btn')).right).toBeLessThan(b.left);
-      expect(b.left - (await rect(bar, '#vault-btn')).right).toBeLessThan(24);
-      expect((await rect(bar, '#wall-btn')).left).toBeGreaterThan(b.right);
+      expect((await rect(bar, '#dash-btn')).left).toBeGreaterThan(b.right);
     }
 
     /* ---- abre a Central ---- */
