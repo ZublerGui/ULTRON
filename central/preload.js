@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('central', {
   abort: call('central:abort'),
   ask: call('central:ask'),
   onDelta: (cb) => ipcRenderer.on('central:delta', (_e, data) => cb(data)),
+  // quadro Computador: armazenamento, RAM, CPU, GPU e internet a cada 2 s
+  onSystem: (cb) => ipcRenderer.on('central:system', (_e, data) => cb(data)),
   // estado da voz (idle, listening, voice, transcribing, thinking, speaking) para a barra
   voice: (state) => ipcRenderer.send('central:voice', String(state)),
   close: () => ipcRenderer.send('central:close')

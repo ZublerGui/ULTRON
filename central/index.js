@@ -14,6 +14,8 @@ const { app, BrowserWindow, ipcMain, screen, session, safeStorage, protocol } = 
 const fs = require('fs');
 const path = require('path');
 const { createBrain } = require('../brain');
+const { createSystemMonitor } = require('./system');
+const os = require('os');
 
 const SCHEME = 'ultron';
 const PARTITION = 'persist:central';
@@ -86,6 +88,10 @@ function setupCentral({ icon, onState, onVoice }) {
   let win = null;
   let lastBlur = 0;
   const brain = createBrain({ getApiKey });
+  // quadro "Computador": só mede com a Central aberta
+  const monitor = createSystemMonitor((data) => {
+    if (win && !win.isDestroyed()) win.webContents.send('central:system', data);
+  });
   const ses = session.fromPartition(PARTITION);
 
   // Serve a pasta renderer/ em ultron://app/... (só ela; nada de sair da pasta).
@@ -161,12 +167,14 @@ function setupCentral({ icon, onState, onVoice }) {
     win.on('blur', () => { lastBlur = Date.now(); });
     win.on('closed', () => {
       win = null;
+      monitor.stop();
       brain.abort();
       onState(false);
       onVoice('idle');
     });
     win.once('ready-to-show', () => { fit(); win.show(); win.focus(); });
     win.loadURL(`${SCHEME}://app/central/index.html`);
+    monitor.start();
     onState(true);
   }
 
@@ -200,7 +208,9 @@ function setupCentral({ icon, onState, onVoice }) {
     }
   });
 
-  const status = () => ({ model: brain.model, credential: credentialSource(), hasKey: !!getApiKey(), usage: brain.usage(), version: app.getVersion() });
+  // nome do usuário do Windows (só para mostrar no quadro Claude; não vai para a API)
+  const userName = () => { try { return os.userInfo().username; } catch { return process.env.USERNAME || ''; } };
+  const status = () => ({ model: brain.model, credential: credentialSource(), hasKey: !!getApiKey(), usage: brain.usage(), user: userName(), version: app.getVersion() });
 
   handle('central:status', () => status());
   handle('central:set-key', (_e, key) => { saveApiKey(key); return status(); });

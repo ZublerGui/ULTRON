@@ -50,6 +50,9 @@ function createBrain({ getApiKey }) {
   let system = systemPrompt();
   let current = null;              // stream em andamento (para cancelar)
   const usage = { input: 0, output: 0, turns: 0 };
+  // limite de tokens por minuto da conta, lido dos cabeçalhos da última resposta
+  // (a API não informa saldo de créditos para uma chave comum; isso fica no Console)
+  let limit = null;
 
   function reset() {
     abort();
@@ -92,6 +95,12 @@ function createBrain({ getApiKey }) {
         fallbacks: 'default'
       });
       current = stream;
+      stream.withResponse().then(({ response }) => {
+        const h = (k) => { const v = response.headers.get(k); return v == null || v === '' ? null : Number(v); };
+        const remaining = h('anthropic-ratelimit-tokens-remaining') ?? h('anthropic-ratelimit-input-tokens-remaining');
+        const max = h('anthropic-ratelimit-tokens-limit') ?? h('anthropic-ratelimit-input-tokens-limit');
+        if (remaining != null && max != null) limit = { remaining, max };
+      }).catch(() => {});
       stream.on('text', (delta) => onText(delta));
       const final = await stream.finalMessage();
       if (current === stream) current = null;
@@ -103,20 +112,20 @@ function createBrain({ getApiKey }) {
 
       if (final.stop_reason === 'refusal') {
         // Recusa (mesmo depois do modelo reserva): não entra no histórico.
-        return { ok: false, message: 'O Claude preferiu não responder a isso.', ms: Date.now() - started, usage: { ...usage }, model: final.model };
+        return { ok: false, message: 'O Claude preferiu não responder a isso.', ms: Date.now() - started, usage: { ...usage, limit }, model: final.model };
       }
       // O conteúdo inteiro volta para o histórico (inclusive os blocos de raciocínio,
       // que o Opus 5.5 exige sem alteração nas próximas mensagens).
       messages = [...turn, { role: 'assistant', content: final.content }];
-      return { ok: true, text: reply || '…', ms: Date.now() - started, usage: { ...usage }, model: final.model };
+      return { ok: true, text: reply || '…', ms: Date.now() - started, usage: { ...usage, limit }, model: final.model };
     } catch (err) {
       if (current === stream) current = null;
       if (err instanceof Anthropic.APIUserAbortError) return { ok: false, aborted: true, message: 'Cancelado' };
-      return { ok: false, message: explain(err), ms: Date.now() - started, usage: { ...usage } };
+      return { ok: false, message: explain(err), ms: Date.now() - started, usage: { ...usage, limit } };
     }
   }
 
-  return { ask, abort, reset, model: MODEL, usage: () => ({ ...usage }) };
+  return { ask, abort, reset, model: MODEL, usage: () => ({ ...usage, limit }) };
 }
 
 module.exports = { createBrain, MODEL };

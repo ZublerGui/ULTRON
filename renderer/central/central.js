@@ -461,7 +461,7 @@ async function ask(text, via) {
     setLink('online', 'ok');
     $('l-status').title = '';
   }
-  if (res.ok && res.ms != null) $('l-ms').textContent = `${(res.ms / 1000).toFixed(1).replace('.', ',')} s`;
+  if (res.ok && res.ms != null) $('l-status').title = `última resposta em ${(res.ms / 1000).toFixed(1).replace('.', ',')} s`;
   if (res.model) $('l-model').textContent = prettyModel(res.model);
   if (res.usage) showUsage(res.usage);
   settle();
@@ -476,9 +476,16 @@ api.onDelta(({ id, delta }) => {
 });
 
 const nf = new Intl.NumberFormat('pt-BR');
+// Tokens usados nesta conversa (enviados ↑ e recebidos ↓) e o limite por minuto
+// que a conta ainda tem, lido da última resposta. Saldo de créditos a API não
+// informa para uma chave comum: fica no Console da Anthropic.
 function showUsage(u) {
   $('l-tokens').textContent = `${nf.format(u.input)} ↑ · ${nf.format(u.output)} ↓`;
-  $('l-turns').textContent = String(u.turns);
+  $('l-tokens').title = `${nf.format(u.input + u.output)} tokens em ${u.turns} ${u.turns === 1 ? 'resposta' : 'respostas'} nesta conversa`;
+  const lim = u.limit;
+  $('l-limit').textContent = lim ? `${nf.format(lim.remaining)} / ${nf.format(lim.max)}` : '--';
+  $('l-limit').className = lim ? (lim.remaining < lim.max * 0.15 ? 'warn' : 'ok') : '';
+  $('l-limit').title = 'Tokens por minuto que a conta ainda pode usar (vem com cada resposta). O saldo de créditos fica em console.anthropic.com.';
 }
 function prettyModel(id) {
   return String(id).replace(/^claude-/, 'Claude ').replace(/-(\d+)-(\d+)$/, ' $1.$2').replace(/-(\d+)$/, ' $1')
@@ -494,13 +501,88 @@ async function refreshStatus() {
   if (!r || !r.ok) return;
   const s = r.data;
   $('l-model').textContent = prettyModel(s.model);
-  $('l-cred').textContent = s.credential;
-  $('l-cred').className = s.credential === 'nenhuma' ? 'warn' : 'ok';
-  if (s.credential === 'nenhuma' && $('l-status').textContent === '--') setLink('sem chave', 'warn');
+  $('l-user').textContent = s.user || '--';
+  $('l-user').title = s.user || '';
+  $('l-status').dataset.cred = s.credential;
+  if (s.credential === 'nenhuma') { if (['--', 'pronto'].includes($('l-status').textContent)) setLink('sem chave', 'warn'); }
   else if ($('l-status').textContent === '--' || $('l-status').textContent === 'sem chave') setLink('pronto', 'ok');
+  if (!$('l-status').title) $('l-status').title = `credencial: ${s.credential}`;
   showUsage(s.usage);
   return s;
 }
+
+/* =====================================================================
+   quadro Computador (dados do processo principal a cada 2 s)
+   ===================================================================== */
+const nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const GB = 1024 ** 3;
+const gb = (b) => nf1.format(b / GB);
+
+function meter(id, pct) {
+  const el = $(id);
+  if (!el) return;
+  const v = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+  el.firstElementChild.style.transform = `scaleX(${(v / 100).toFixed(3)})`;
+  el.classList.toggle('hot', v >= 90);
+}
+
+// bytes/s -> "3,2 MB/s" (e Mb/s no título, que é como a internet costuma ser medida)
+function rate(bps) {
+  if (bps == null) return '--';
+  if (bps < 1024) return `${Math.round(bps)} B/s`;
+  if (bps < 1024 ** 2) return `${Math.round(bps / 1024)} KB/s`;
+  return `${nf1.format(bps / 1024 ** 2)} MB/s`;
+}
+const mbit = (bps) => `${nf1.format((bps * 8) / 1e6)} Mb/s`;
+
+function setCell(id, text, cls, title) {
+  const el = $(id);
+  el.textContent = text;
+  el.className = cls || '';
+  el.title = title || text;
+}
+
+api.onSystem((d) => {
+  if (d.disk) {
+    const used = d.disk.total - d.disk.free;
+    const pct = Math.round((100 * used) / d.disk.total);
+    setCell('c-disk', `${gb(used)} / ${gb(d.disk.total)} GB · ${pct}%`, pct >= 90 ? 'warn' : '', `Disco ${d.disk.drive}: ${gb(d.disk.free)} GB livres`);
+    meter('c-disk-m', pct);
+  }
+  if (d.ram) {
+    const used = d.ram.total - d.ram.free;
+    const pct = Math.round((100 * used) / d.ram.total);
+    setCell('c-ram', `${gb(used)} / ${gb(d.ram.total)} GB · ${pct}%`, pct >= 90 ? 'warn' : '');
+    meter('c-ram-m', pct);
+  }
+  if (d.cpu != null) {
+    setCell('c-cpu', `${d.cpu}% · ${d.cpuName}`, d.cpu >= 90 ? 'warn' : '', `${d.cpuName} · ${d.cores} threads`);
+    meter('c-cpu-m', d.cpu);
+  }
+  if (d.gpu) {
+    const name = d.gpu.name.replace(/^(NVIDIA|AMD|Intel\(R\))\s+/i, '').replace(/GeForce\s+/i, '').replace(/\s+Laptop GPU$/i, '');
+    if (d.gpu.util != null) {
+      const vram = d.gpu.memTotal ? ` · ${gb(d.gpu.memUsed)}/${gb(d.gpu.memTotal)} GB` : '';
+      setCell('c-gpu', `${d.gpu.util}% · ${name}`, d.gpu.util >= 90 ? 'warn' : '',
+        `${d.gpu.name}${vram}${d.gpu.temp != null ? ` · ${Math.round(d.gpu.temp)} °C` : ''}`);
+      meter('c-gpu-m', d.gpu.util);
+    } else {
+      setCell('c-gpu', name, '', d.gpu.name);
+      meter('c-gpu-m', null);
+    }
+  }
+  const n = d.net;
+  if (n && n.online === false) {
+    setCell('c-net', 'sem conexão', 'bad');
+    setCell('c-down', '--');
+    setCell('c-up', '--');
+  } else if (n && n.down != null) {
+    setCell('c-net', `${n.name} · ${String(n.link || '').replace(/\s*bps$/i, 'b/s').replace('.', ',')}`, 'ok', `Conectado por ${n.name}`);
+    // "baixando": recebendo forte há alguns segundos (um download, uma atualização, um vídeo)
+    setCell('c-down', n.downloading ? `baixando · ${rate(n.down)}` : rate(n.down), n.downloading ? 'ok' : '', mbit(n.down));
+    setCell('c-up', rate(n.up), '', mbit(n.up));
+  }
+});
 
 /* =====================================================================
    HUD procedural (canvas)
@@ -511,18 +593,19 @@ let W = 0;
 let H = 0;
 let DPR = 1;
 
-// A linha de áudio fica entre os painéis da esquerda e o da conversa (sem passar por baixo deles).
+// A linha de áudio fica embaixo do núcleo, entre os quadros da esquerda e a conversa (sem passar por baixo deles).
 const lane = { x0: 0, x1: 0 };
 
 function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth;
   H = innerHeight;
-  const left = document.querySelector('.signal').getBoundingClientRect().right;
+  const left = document.querySelector('.stack').getBoundingClientRect().right;
   const right = document.querySelector('.log').getBoundingClientRect().left;
-  lane.x0 = Math.max(W * 0.08, left + 48);
-  lane.x1 = Math.min(W * 0.92, right - 48);
-  if (lane.x1 - lane.x0 < W * 0.3) { lane.x0 = W * 0.2; lane.x1 = W * 0.8; }
+  // simétrica em volta do centro da tela (embaixo do núcleo), até o quadro mais próximo
+  const half = Math.min(W / 2 - Math.max(W * 0.08, left + 48), Math.min(W * 0.92, right - 48) - W / 2);
+  lane.x0 = W / 2 - Math.max(half, W * 0.15);
+  lane.x1 = W / 2 + Math.max(half, W * 0.15);
   $('line-legend').style.left = `${(lane.x0 + lane.x1) / 2}px`;
   cv.width = Math.round(W * DPR);
   cv.height = Math.round(H * DPR);
@@ -823,7 +906,6 @@ function drawLine() {
 let legendTick = 0;
 function updateLegend() {
   const on = vad.speaking;
-  $('vad-led').classList.toggle('on', on);
   $('bass-fill').style.transform = `scaleX(${audio.bass.toFixed(3)})`;
   if (++legendTick % 6) return;          // textos: ~10 vezes por segundo
   const db = audio.on ? `${Math.round(audio.bassDb)} dB` : '--';

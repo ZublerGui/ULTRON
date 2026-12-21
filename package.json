@@ -1,6 +1,6 @@
 {
   "name": "ultron-bar",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "ULTRON: barra de assistente no topo do Windows, com a Central (voz + Claude)",
   "main": "main.js",
   "scripts": {

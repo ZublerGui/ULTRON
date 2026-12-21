@@ -111,12 +111,73 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
     // a página vem do protocolo próprio, isolada (Whisper com várias threads)
     expect(hud.url()).toBe('ultron://app/central/index.html');
     expect(await hud.evaluate(() => crossOriginIsolated)).toBe(true);
-    // não repete o que o Painel já mostra: nada de clima, GitHub, agenda, CPU/RAM
+    // não repete o que só o Painel mostra: nada de clima, GitHub, agenda
     const text = await hud.locator('body').innerText();
-    expect(text).not.toMatch(/clima|github|calend|cpu|ram\b|disco/i);
-    // enlace com o Claude
+    expect(text).not.toMatch(/clima|github|calend/i);
+
+    /* ---- esquerda: três quadros (Claude, Computador, Central) alinhados ---- */
+    expect(await hud.locator('.stack > .holo h2').allTextContents()).toEqual(['Claude', 'Computador', 'Central']);
+    {
+      const boxes = await hud.locator('.stack > .holo').evaluateAll((els) => els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const c = getComputedStyle(el);
+        return {
+          left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height,
+          clip: c.clipPath,
+          // (largura > 0 e sólida em cada lado; com escala de tela 125% 1px vira 0.8px)
+          borders: ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(c[`border${k}Width`]) > 0 && c[`border${k}Style`] === 'solid')
+        };
+      }));
+      const log = await rect(hud, '.log');
+      expect(boxes).toHaveLength(3);
+      for (const b of boxes) {
+        expect(b.left).toBeCloseTo(boxes[0].left, 0);
+        expect(b.right).toBeCloseTo(boxes[0].right, 0);
+        // quadro fechado: nada recortado, borda nos quatro lados
+        expect(b.clip).toBe('none');
+        expect(b.borders).toEqual([true, true, true, true]);
+      }
+      // mesma distância entre eles; o de cima e o de baixo alinham com a Transcrição
+      expect(boxes[1].top - boxes[0].bottom).toBeCloseTo(boxes[2].top - boxes[1].bottom, 0);
+      expect(boxes[1].top - boxes[0].bottom).toBeGreaterThan(8);
+      expect(boxes[0].top).toBeCloseTo(log.top, 0);
+      expect(boxes[2].bottom).toBeCloseTo(log.bottom, 0);
+      // a Transcrição também é um quadro fechado
+      expect(await hud.locator('.log').evaluate((el) => getComputedStyle(el).clipPath)).toBe('none');
+      // nada de conteúdo vazando de um quadro
+      for (const sel of ['.claude', '.pc', '.central']) {
+        const over = await hud.locator(`.stack .${sel.slice(1)}`).evaluate((el) => el.scrollHeight - el.clientHeight);
+        expect(over, `conteúdo cabe em ${sel}`).toBeLessThanOrEqual(1);
+      }
+    }
+    // quadro Claude
     await expect(hud.locator('#l-model')).toHaveText('Claude Opus 5.5');
-    await expect(hud.locator('#l-cred')).toHaveText('nenhuma');
+    await expect(hud.locator('#l-status')).toHaveText('sem chave');
+    await expect(hud.locator('#l-tokens')).toHaveText('0 ↑ · 0 ↓');
+    await expect(hud.locator('#l-user')).toHaveText(os.userInfo().username);
+    // quadro Computador: chega do processo principal
+    await expect(hud.locator('#c-cpu')).toHaveText(/^\d+% · \S/, { timeout: 10_000 });
+    await expect(hud.locator('#c-ram')).toHaveText(/^[\d,]+ \/ [\d,]+ GB · \d+%$/);
+    await expect(hud.locator('#c-disk')).toHaveText(/^[\d,]+ \/ [\d,]+ GB · \d+%$/);
+    await expect(hud.locator('#c-gpu')).not.toHaveText('--', { timeout: 15_000 });
+    await expect(hud.locator('#c-net')).not.toHaveText('--', { timeout: 15_000 });
+    await expect(hud.locator('#c-down')).toHaveText(/B\/s/);
+    await expect(hud.locator('#c-up')).toHaveText(/B\/s/);
+    console.log('[central] computador:', JSON.stringify(await hud.locator('.pc dd').allTextContents()));
+    expect(await hud.locator('#c-ram-m b').evaluate((b) => b.style.transform)).toMatch(/scaleX\(0\.\d+\)/);
+    // quadro Central
+    await expect(hud.locator('#s-tts')).not.toHaveText('--');
+
+    /* ---- legenda da linha: só GRAVES, com a barra no centro da linha ---- */
+    await expect(hud.locator('#vad-led')).toHaveCount(0);
+    await expect(hud.locator('#line-legend > *')).toHaveCount(1);
+    await expect(hud.locator('.bass-meter > span')).toHaveText('GRAVES');
+    {
+      const bar = await rect(hud, '.bass-meter b');
+      // a linha e a barra ficam no centro da tela, embaixo do núcleo
+      const mid = await hud.evaluate(() => innerWidth / 2);
+      expect(Math.abs((bar.left + bar.right) / 2 - mid), 'barra dos graves no centro').toBeLessThan(1.5);
+    }
     // o tema da barra pinta o HUD
     expect(await hud.evaluate(() => document.documentElement.dataset.theme)).toBe(await bar.evaluate(() => document.documentElement.dataset.theme));
 
@@ -143,6 +204,24 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
     await expect(hud.locator('#log li.you').first()).toContainText('Oi, Ultron');
     await expect(hud.locator('#log li.ultron.err').first()).toContainText(/chave|credencial/i, { timeout: 30_000 });
     await expect(hud.locator('#l-status')).toHaveText(/sem chave|erro/);
+    // cada mensagem é um balão fechado: você à direita, ULTRON à esquerda
+    {
+      const bubble = (sel) => hud.locator(sel).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const c = getComputedStyle(el);
+        const box = el.parentElement.getBoundingClientRect();
+        const closed = ['Top', 'Right', 'Bottom', 'Left'].every((k) => parseFloat(c[`border${k}Width`]) > 0 && c[`border${k}Style`] === 'solid');
+        return { left: r.left - box.left, right: box.right - r.right, radius: parseFloat(c.borderTopLeftRadius), closed };
+      });
+      const you = await bubble('#log li.you');
+      const ultron = await bubble('#log li.ultron');
+      expect(you.radius).toBeGreaterThan(6);
+      expect(ultron.radius).toBeGreaterThan(6);
+      expect(you.closed).toBe(true);
+      expect(ultron.closed).toBe(true);
+      expect(you.right).toBeLessThan(you.left);          // encostado à direita
+      expect(ultron.left).toBeLessThan(ultron.right);    // encostado à esquerda
+    }
 
     /* ---- microfone falso: detector de voz + Whisper ---- */
     await expect(hud.locator('#s-mic')).not.toHaveText(/--|indispon|permiss/, { timeout: 15_000 });

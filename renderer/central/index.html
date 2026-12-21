@@ -49,30 +49,44 @@
     </div>
   </header>
 
-  <!-- esquerda: o que só a Central sabe (o Painel já mostra clima, GitHub, agenda e sistema) -->
-  <aside class="holo link" aria-label="Enlace com o Claude">
-    <h2>Enlace Claude</h2>
-    <dl>
-      <dt>Status</dt><dd id="l-status">--</dd>
-      <dt>Modelo</dt><dd id="l-model">--</dd>
-      <dt>Credencial</dt><dd id="l-cred">--</dd>
-      <dt>Latência</dt><dd id="l-ms">--</dd>
-      <dt>Tokens</dt><dd id="l-tokens">--</dd>
-      <dt>Turnos</dt><dd id="l-turns">0</dd>
-    </dl>
-  </aside>
+  <!-- esquerda: três quadros alinhados, mesma largura e mesma distância entre eles -->
+  <div class="stack">
+    <section class="holo box claude" aria-label="Claude">
+      <h2>Claude</h2>
+      <dl>
+        <dt>Status</dt><dd id="l-status">--</dd>
+        <dt>Modelo</dt><dd id="l-model">--</dd>
+        <dt>Tokens</dt><dd id="l-tokens">--</dd>
+        <dt>Limite/min</dt><dd id="l-limit">--</dd>
+        <dt>Usuário</dt><dd id="l-user">--</dd>
+      </dl>
+    </section>
 
-  <aside class="holo signal" aria-label="Sinal de áudio">
-    <h2>Sinal</h2>
-    <dl>
-      <dt>Microfone</dt><dd id="s-mic">--</dd>
-      <dt>Voz</dt><dd id="s-vad">--</dd>
-      <dt>Graves</dt><dd id="s-bass">--</dd>
-      <dt>Ruído</dt><dd id="s-floor">--</dd>
-      <dt>Transcrição</dt><dd id="s-stt">--</dd>
-      <dt>Voz do ULTRON</dt><dd id="s-tts">--</dd>
-    </dl>
-  </aside>
+    <section class="holo box pc" aria-label="Computador">
+      <h2>Computador</h2>
+      <dl>
+        <dt>Armazenamento</dt><dd id="c-disk">--</dd><i class="m" id="c-disk-m"><b></b></i>
+        <dt>Memória RAM</dt><dd id="c-ram">--</dd><i class="m" id="c-ram-m"><b></b></i>
+        <dt>CPU</dt><dd id="c-cpu">--</dd><i class="m" id="c-cpu-m"><b></b></i>
+        <dt>GPU</dt><dd id="c-gpu">--</dd><i class="m" id="c-gpu-m"><b></b></i>
+        <dt>Internet</dt><dd id="c-net">--</dd>
+        <dt>Download</dt><dd id="c-down">--</dd>
+        <dt>Upload</dt><dd id="c-up">--</dd>
+      </dl>
+    </section>
+
+    <section class="holo box central" aria-label="Central">
+      <h2>Central</h2>
+      <dl>
+        <dt>Microfone</dt><dd id="s-mic">--</dd>
+        <dt>Voz</dt><dd id="s-vad">--</dd>
+        <dt>Graves</dt><dd id="s-bass">--</dd>
+        <dt>Ruído</dt><dd id="s-floor">--</dd>
+        <dt>Transcrição</dt><dd id="s-stt">--</dd>
+        <dt>Voz do ULTRON</dt><dd id="s-tts">--</dd>
+      </dl>
+    </section>
+  </div>
 
   <!-- direita: a conversa -->
   <aside class="holo log" aria-label="Conversa">
@@ -82,8 +96,7 @@
 
   <!-- legenda da linha de áudio (a linha em si é desenhada no canvas) -->
   <div class="line-legend" id="line-legend" aria-hidden="true">
-    <span><i class="led" id="vad-led"></i>VOZ</span>
-    <span class="bass-meter">GRAVES 20–250 Hz <b><i id="bass-fill"></i></b> <em id="bass-db">--</em></span>
+    <span class="bass-meter"><span>GRAVES</span><b><i id="bass-fill"></i></b><em id="bass-db">--</em></span>
   </div>
 
   <form class="ask" id="ask-form" autocomplete="off">

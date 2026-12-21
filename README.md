@@ -133,9 +133,10 @@ Fecha pelo símbolo, pelo X, pelo atalho ou pela tecla Esc; o microfone desliga 
 - **Núcleo**: anéis de segmentos, marcas, varredura, hexágono e partículas em órbita,
   tudo desenhado em código (canvas, 60 fps). Acelera pensando, pulsa ouvindo e falando.
   Em volta do núcleo, um anel deformado pelos graves.
-- **Linha de áudio**: uma linha reta entre os painéis. Em silêncio fica parada; com voz
-  acima do ruído de fundo ela vira a forma de onda do microfone mais uma onda larga
-  empurrada pelos **graves (20–250 Hz)**, que também têm medidor e valor em dB embaixo.
+- **Linha de áudio**: uma linha reta embaixo do núcleo, centralizada. Em silêncio fica
+  parada; com voz acima do ruído de fundo ela vira a forma de onda do microfone mais uma
+  onda larga empurrada pelos **graves (20–250 Hz)**. Embaixo dela, centralizada, a barra
+  GRAVES cresce do meio para os lados com os graves, com o valor em dB.
   Com o ULTRON falando, a linha ondula na cor secundária, no ritmo das palavras.
 - **Detector de voz**: energia acima do ruído de fundo (que se ajusta sozinho), com
   histerese. Começo da fala: 0,12 s acima do limiar; fim: 0,8 s de silêncio. Trechos com
@@ -149,9 +150,20 @@ Fecha pelo símbolo, pelo X, pelo atalho ou pela tecla Esc; o microfone desliga 
   o microfone não escuta (senão ele ouviria a si mesmo); Esc corta a fala.
   Falar ou digitar durante uma resposta cancela a anterior. "Nova" zera a conversa
   (ela também recomeça depois de 30 min parada).
-- **Painéis**: só o que não está no Painel: Enlace Claude (status, modelo, credencial,
-  latência, tokens, turnos), Sinal (microfone, voz, graves, ruído de fundo, transcrição,
-  voz do ULTRON) e a Transcrição da conversa. Embaixo, um campo para digitar.
+- **Quadros da esquerda** (mesma largura, mesma distância, alinhados com a Transcrição):
+  - **Claude**: status, modelo, tokens desta conversa (enviados ↑ e recebidos ↓), limite
+    de tokens por minuto que a conta ainda tem (vem nos cabeçalhos de cada resposta) e o
+    usuário do Windows. Saldo de créditos a API não informa para uma chave comum: veja em
+    console.anthropic.com.
+  - **Computador** (`central/system.js`, só mede com a Central aberta, a cada 2 s):
+    armazenamento, memória RAM, CPU e GPU com barrinha de uso (GPU NVIDIA pelo
+    `nvidia-smi`; outras placas só pelo nome), internet (placa e velocidade do link),
+    download e upload em tempo real. Download marca "baixando" quando recebe mais de
+    400 KB/s por 4 s seguidos.
+  - **Central**: microfone, voz (detector), graves, ruído de fundo, transcrição e a voz
+    do ULTRON.
+- **Transcrição**: cada mensagem num balão fechado; você à direita, o ULTRON à esquerda.
+  Embaixo, um campo para digitar.
 - Botões: Microfone (ou tecla M), Voz (respostas faladas ou só texto), Nova, Claude (chave).
 
 ### Chave do Claude
