@@ -1,0 +1,490 @@
+/* Central ULTRON: HUD holográfico sobre um véu escuro (a janela é transparente).
+   As cores vêm do tema da barra: --primary (30%), --secondary (10%) e o brilho. */
+:root {
+  --primary: #e8ebef;
+  --secondary: #ffffff;
+  --glow: rgba(255, 255, 255, 0.22);
+  --glow-strong: rgba(255, 255, 255, 0.45);
+  --name: linear-gradient(90deg, #fff 0%, #e4e7eb 55%, #b4bac2 100%);
+  --text: #eef3f7;
+  --muted: rgba(226, 234, 240, 0.62);
+  --faint: rgba(226, 234, 240, 0.36);
+  --holo: color-mix(in srgb, var(--primary) 42%, transparent);
+  --holo-soft: color-mix(in srgb, var(--primary) 14%, transparent);
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-num: 'Bahnschrift', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font: 12.5px/1.4 var(--font-ui);
+  user-select: none;
+  /* véu escuro com o brilho do tema no centro: a área de trabalho aparece bem de leve */
+  background:
+    radial-gradient(ellipse 55% 50% at 50% 40%, color-mix(in srgb, var(--halo, var(--primary)) 9%, transparent), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 45%, rgba(4, 6, 9, 0.84), rgba(1, 2, 4, 0.95));
+}
+
+button, input { font: inherit; color: inherit; }
+
+#hud {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- abertura (intro.js) ----------
+   O canvas da animação fica por cima de tudo. Enquanto ela cobre a tela o HUD fica
+   escondido, e até as pálpebras se fecharem nem o véu aparece: o que se vê por trás
+   é a área de trabalho. */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+html[data-intro='running']:not([data-lids='closed']),
+html[data-intro='running']:not([data-lids='closed']) body { background: none; }
+/* escondidos por opacidade (0,002 não acende nenhum pixel), e não por visibility: assim
+   a placa de vídeo já deixa tudo pronto e o portal abre sem engasgar */
+html[data-intro='running'] :is(#hud, .scan, .top, .stack, .log, .line-legend, .ask) {
+  opacity: 0.002;
+  pointer-events: none;
+}
+html:is([data-intro='running'], [data-intro='reveal']) :is(.top, .stack .holo, .log, .line-legend, .ask) { will-change: transform, translate, opacity; }
+
+/* (a cintilação do .scan anima a opacidade e venceria a regra de cima) */
+html[data-intro='running'] .scan { animation: none; }
+
+/* enquanto os shaders compilam (só demora na primeira vez): um fio de luz onde o olho vai
+   se abrir, para o clique nunca parecer ignorado */
+html[data-intro='running']:not([data-lids]) body::before {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--eye-y, 42%);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary) 30%, #fff 50%, var(--primary) 70%, transparent);
+  box-shadow: 0 0 18px 2px var(--glow-strong);
+  animation: in-line 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both, blink 0.5s ease-in-out 0.7s infinite alternate;
+}
+@keyframes in-line { from { opacity: 0; transform: scaleX(0); } }
+
+/* entrada dos quadros quando o portal abre: só transform/translate e opacity, que a
+   placa de vídeo anima sozinha. Cada um vem do lado dele, em cascata. */
+html[data-intro='reveal'] {
+  .top { animation: in-top 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both; }
+  .stack .holo { animation: in-left 0.75s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .stack .holo:nth-child(1) { animation-delay: 0.1s; }
+  .stack .holo:nth-child(2) { animation-delay: 0.18s; }
+  .stack .holo:nth-child(3) { animation-delay: 0.26s; }
+  .log { animation: in-right 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both; }
+  .line-legend { animation: in-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both; }
+  .ask { animation: in-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.32s both; }
+}
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-top { from { opacity: 0; translate: 0 -40px; } }
+@keyframes in-left { from { opacity: 0; transform: perspective(900px) translateX(-90px) rotateY(28deg); } }
+@keyframes in-right { from { opacity: 0; transform: perspective(900px) translateX(90px) rotateY(-28deg); } }
+@keyframes in-up { from { opacity: 0; translate: 0 36px; } }
+
+/* linhas de varredura e vinheta: o "holograma" */
+.scan {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55));
+  animation: flicker 6s steps(1) infinite;
+}
+@keyframes flicker { 0%, 100% { opacity: 1; } 48% { opacity: 0.86; } 49% { opacity: 1; } 77% { opacity: 0.92; } }
+
+/* ---------- topo ---------- */
+.top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 28px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.45), transparent);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+/* a imagem do tema (as camadas e o giro estão em themes/emblem.css) */
+.eye {
+  --eye-size: 34px;
+  --eye-glow: var(--glow);
+  --eye-blur: 8px;
+}
+.brand-id { display: flex; flex-direction: column; gap: 2px; }
+.brand-id strong {
+  font: 600 15px/1 var(--font-num);
+  letter-spacing: 0.3em;
+  background: var(--name);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.brand-id span {
+  font: 10.5px/1 var(--font-num);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--holo);
+  border-radius: 13px;
+  background: var(--holo-soft);
+  font: 11px/1 var(--font-num);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.state i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.state[data-state='listening'] i { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+.state[data-state='voice'] i,
+.state[data-state='speaking'] i { background: var(--secondary); box-shadow: 0 0 10px var(--secondary); animation: blink 0.5s ease-in-out infinite alternate; }
+.state[data-state='thinking'] i,
+.state[data-state='transcribing'] i { background: var(--secondary); animation: blink 0.25s steps(2) infinite; }
+.state[data-state='error'] i { background: #ff4d57; box-shadow: 0 0 8px #ff4d57; }
+@keyframes blink { to { opacity: 0.25; } }
+
+.actions { margin-left: auto; display: flex; gap: 8px; }
+.hbtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border-radius: 14px;
+  border: 1px solid var(--holo);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+  font-size: 11.5px;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.hbtn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hbtn:hover { background: var(--holo-soft); box-shadow: 0 0 12px var(--holo-soft); }
+.hbtn:focus-visible { outline: none; border-color: var(--secondary); }
+.hbtn[aria-pressed='true'] { background: var(--holo-soft); border-color: var(--primary); box-shadow: inset 0 0 10px var(--holo-soft); }
+.hbtn[aria-pressed='false'] { opacity: 0.6; }
+.hbtn[aria-pressed='false'] svg { stroke: var(--muted); }
+.hbtn.close { padding: 0 8px; }
+.hbtn.close:hover { border-color: #ff4d57; }
+
+/* ---------- quadros holográficos: borda inteira, cantos arredondados ---------- */
+.holo {
+  position: fixed;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--holo);
+  border-radius: 10px;
+  background:
+    linear-gradient(180deg, var(--holo-soft), transparent 40%),
+    rgba(3, 5, 8, 0.42);
+  box-shadow: inset 0 0 24px color-mix(in srgb, var(--primary) 6%, transparent), 0 0 18px rgba(0, 0, 0, 0.25);
+}
+.holo h2 {
+  margin: 0 0 12px;
+  font: 600 10.5px/1 var(--font-num);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--primary);
+  text-shadow: 0 0 8px var(--glow);
+}
+.holo h2::before { content: '◢ '; color: var(--secondary); }
+.holo dl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+/* uma linha: nome à esquerda, valor à direita e, embaixo, a barrinha de uso */
+.holo dl > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+}
+.holo dt {
+  font: 10.5px/1.3 var(--font-num);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.holo dd {
+  margin: 0;
+  font: 12px/1.3 var(--font-num);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.holo dd.ok { color: #6ff0b0; }
+.holo dd.warn { color: #ffc34d; }
+.holo dd.bad { color: #ff6b73; }
+/* barrinha de uso embaixo da linha (armazenamento, RAM, CPU, GPU) */
+.holo .m {
+  grid-column: 1 / -1;
+  display: block;
+  height: 3px;
+  margin: 3px 0 0;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.holo .m b {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
+  box-shadow: 0 0 6px var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.6s ease;
+}
+.holo .m.hot b { background: linear-gradient(90deg, #ffc34d, #ff6b73); box-shadow: 0 0 6px #ff6b73; }
+
+/* esquerda: Claude, Computador e Central. Mesma largura, mesma distância entre
+   eles; o primeiro alinha em cima e o último embaixo com a Transcrição. Cada
+   quadro tem pelo menos a altura do seu conteúdo e a sobra é dividida igual. */
+.stack {
+  position: fixed;
+  left: 28px;
+  top: 92px;
+  bottom: 110px;
+  width: 330px;                 /* 300 px + 10% */
+  display: grid;
+  grid-template-rows: repeat(3, minmax(min-content, 1fr));
+  gap: 16px;
+}
+.stack .holo {
+  position: relative;
+  min-height: 0;
+  padding: 12px 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.stack .holo h2 { margin-bottom: 10px; }
+/* as linhas ocupam o quadro inteiro: a primeira logo abaixo do título, a última
+   rente ao fundo e a sobra dividida igual entre elas (nada vazio embaixo) */
+.stack .holo dl {
+  flex: 1;
+  justify-content: space-between;
+}
+
+/* direita: a conversa, uma mensagem por balão */
+.log {
+  right: 28px;
+  top: 92px;
+  bottom: 110px;
+  width: min(400px, 28vw);
+  display: flex;
+  flex-direction: column;
+}
+.log ol {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 6px 2px 0;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  user-select: text;
+}
+.log li:not(.empty) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 86%;
+  padding: 8px 12px 9px;
+  border: 1px solid var(--holo);
+  border-radius: 12px;
+  word-break: break-word;
+}
+/* você: à direita, cheio com a cor do tema; ULTRON: à esquerda, vidro escuro */
+.log li.you {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: color-mix(in srgb, var(--primary) 18%, rgba(3, 5, 8, 0.55));
+  border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+}
+.log li.ultron {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: rgba(3, 5, 8, 0.6);
+}
+.log li.err { border-color: rgba(255, 107, 115, 0.6); background: rgba(60, 8, 12, 0.45); }
+.log li b {
+  font: 600 9.5px/1 var(--font-num);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.log li.you b { align-self: flex-end; }
+.log li.ultron b { color: var(--primary); }
+.log li p { margin: 0; white-space: pre-wrap; }
+.log li.ultron p { color: #fff; text-shadow: 0 0 10px var(--holo-soft); }
+.log li.err p { color: #ff8b92; }
+.log li.pending p::after { content: '▍'; color: var(--secondary); animation: blink 0.6s steps(2) infinite; }
+.log .empty { color: var(--faint); font-style: italic; }
+.log ol::-webkit-scrollbar { width: 6px; }
+.log ol::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--holo); }
+
+/* ---------- legenda da linha de áudio: só os graves, barra no centro ----------
+   Três colunas (rótulo | barra | dB) com as laterais iguais: a barra fica no
+   centro exato da linha. Ela cresce do meio para os lados com os graves. */
+.line-legend {
+  position: fixed;
+  left: 50%;
+  top: calc(70% + 46px);        /* o central.js ajusta: 46 px abaixo da linha */
+  transform: translateX(-50%);
+  font: 10.5px/1 var(--font-num);
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+.bass-meter {
+  display: grid;
+  grid-template-columns: 72px auto 72px;
+  align-items: center;
+  gap: 12px;
+}
+.bass-meter > span { justify-self: end; }
+.bass-meter b {
+  display: block;
+  width: 240px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.bass-meter b i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--secondary), var(--primary) 30%, var(--primary) 70%, var(--secondary));
+  box-shadow: 0 0 8px var(--primary);
+  transform: scaleX(0);
+  transform-origin: center;
+}
+.bass-meter em { font-style: normal; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+
+/* ---------- campo para digitar ---------- */
+.ask {
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  width: min(640px, 46vw);
+  display: flex;
+  gap: 8px;
+}
+.ask input {
+  flex: 1;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  border: 1px solid var(--holo);
+  background: rgba(0, 0, 0, 0.45);
+  outline: none;
+  user-select: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.ask input::placeholder { color: var(--muted); }
+.ask input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--holo-soft), 0 0 18px var(--holo-soft); }
+.ask button {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 18px;
+  border: 1px solid var(--primary);
+  background: var(--holo-soft);
+  cursor: pointer;
+  font: 600 11px/1 var(--font-num);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.ask button:hover { box-shadow: 0 0 14px var(--holo); }
+
+/* ---------- chave do Claude ---------- */
+dialog {
+  width: min(520px, 90vw);
+  padding: 22px 24px;
+  border: 1px solid var(--holo);
+  border-radius: 6px;
+  background: rgba(6, 8, 12, 0.97);
+  color: var(--text);
+  box-shadow: 0 0 40px var(--holo-soft);
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+dialog h2 {
+  margin: 0 0 12px;
+  font: 600 12px/1 var(--font-num);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+dialog p { margin: 0 0 12px; color: var(--muted); user-select: text; }
+dialog p b { color: var(--text); font-weight: 600; }
+dialog .err { color: #ff8b92; }
+dialog input {
+  width: 100%;
+  height: 34px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--holo);
+  background: rgba(0, 0, 0, 0.5);
+  outline: none;
+  user-select: text;
+}
+dialog input:focus { border-color: var(--primary); }
+dialog .row { display: flex; gap: 8px; align-items: center; }
+dialog .grow { flex: 1; }
+dialog button {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  border: 1px solid var(--primary);
+  background: var(--holo-soft);
+  cursor: pointer;
+}
+dialog button.ghost { border-color: var(--holo); background: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-intro='reveal'] :is(.top, .stack .holo, .log, .line-legend, .ask) { animation: in-fade 0.3s ease both; }
+  .scan, .state i, .log li.pending p::after { animation: none; }
+}

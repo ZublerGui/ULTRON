@@ -1,37 +1,82 @@
 {
-  "name": "jarvis-bar",
-  "version": "0.1.0",
-  "description": "Jarvis: barra de assistente no topo do Windows",
+  "name": "ultron-bar",
+  "version": "0.3.18",
+  "description": "ULTRON: barra de assistente no topo do Windows, com a Central (voz + Claude)",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win"
+    "start": "node scripts/vendor-stt.js && electron .",
+    "build": "node scripts/vendor-stt.js && electron-builder --win --x64",
+    "dist:win": "node scripts/clean-dist.js && node scripts/vendor-stt.js && electron-builder --win --x64",
+    "release": "npm version patch --no-git-tag-version && npm run dist:win",
+    "test:e2e": "playwright test themes central vault packaged panel --workers=3 && playwright test intro perf",
+    "prints": "node scripts/prints.js"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@playwright/test": "^1.66.0",
     "electron": "^33.0.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "@huggingface/transformers": "^4.3.2"
   },
   "build": {
-    "appId": "com.jarvis.bar",
-    "productName": "Jarvis",
+    "appId": "com.ultron.bar",
+    "productName": "ULTRON",
+    "compression": "maximum",
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
     "files": [
       "main.js",
       "preload.js",
       "brain.js",
+      "appbar.js",
+      "hidden.js",
+      "wallpaper.js",
+      "launchers.js",
+      "dashboard/**",
+      "vault/**",
+      "central/**",
       "renderer/**",
-      "assets/**"
+      "assets/**",
+      "!node_modules/koffi/build/koffi/!(win32_x64){,/**/*}",
+      "!node_modules/koffi/{src,vendor,doc}{,/**/*}"
     ],
     "win": {
-      "target": "nsis",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "assets/icon.png"
     },
     "nsis": {
       "oneClick": true,
+      "include": "build/installer.nsh",
       "perMachine": false,
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "shortcutName": "ULTRON",
+      "uninstallDisplayName": "ULTRON",
+      "artifactName": "${productName} Setup ${version}.exe"
+    },
+    "portable": {
+      "artifactName": "${productName} ${version} Portable.exe"
     }
   },
   "allowScripts": {
     "electron@33.4.11": true
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "koffi": "^2.16.4"
   }
 }

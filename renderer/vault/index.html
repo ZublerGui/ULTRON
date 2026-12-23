@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR" data-surface="panel">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <title>ULTRON · Cofre</title>
+  <!-- mesmo visual do painel: reaproveita o CSS dele e só acrescenta o que é do cofre -->
+  <link rel="stylesheet" href="../themes/emblem.css">
+  <link rel="stylesheet" href="../dashboard/dashboard.css">
+  <link rel="stylesheet" href="vault.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <i class="edge edge-l"></i>
+      <i class="edge edge-r"></i>
+
+      <div class="brand">
+        <div class="eye" aria-hidden="true"></div>
+        <div class="brand-id">
+          <strong>ULTRON</strong>
+          <span>Cofre de senhas</span>
+        </div>
+      </div>
+
+      <div class="v-search" id="search-wrap" hidden>
+        <input id="search" type="text" placeholder="Buscar por nome, usuário, e-mail ou URL…" spellcheck="false" autocomplete="off" aria-label="Buscar">
+      </div>
+
+      <div class="top-right">
+        <div class="actions">
+          <button class="icon-btn" id="new" type="button" title="Nova entrada" hidden></button>
+          <button class="icon-btn" id="lock" type="button" title="Bloquear cofre" hidden></button>
+          <button class="icon-btn close" id="close" type="button" title="Fechar (Esc)"></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="v-main">
+      <!-- bloqueado: criar ou abrir o cofre -->
+      <section class="card c-lock" id="lock-view" hidden>
+        <header class="card-head"><h2 id="lock-title">Cofre bloqueado</h2></header>
+        <form class="card-body lock-form" id="lock-form" autocomplete="off">
+          <p class="lock-text" id="lock-text"></p>
+          <input type="password" id="master" placeholder="Senha mestra" aria-label="Senha mestra" spellcheck="false">
+          <input type="password" id="master2" placeholder="Repita a senha mestra" aria-label="Repita a senha mestra" spellcheck="false" hidden>
+          <p class="form-error" id="lock-error"></p>
+          <button class="btn primary" type="submit" id="unlock">Desbloquear</button>
+          <p class="hint" id="lock-hint"></p>
+        </form>
+      </section>
+
+      <!-- desbloqueado: lista à esquerda, detalhe/edição à direita -->
+      <div class="v-grid" id="vault-view" hidden>
+        <section class="card c-list">
+          <header class="card-head"><h2>Entradas</h2><span class="sub" id="count"></span></header>
+          <div class="card-body"><ul class="list" id="entries"></ul></div>
+        </section>
+
+        <section class="card c-detail">
+          <header class="card-head">
+            <h2 id="detail-title">Detalhes</h2>
+            <span class="sub" id="detail-sub"></span>
+            <div class="head-actions" id="detail-actions"></div>
+          </header>
+          <div class="card-body" id="detail"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2>Excluir entrada</h2>
+      <p class="confirm-text" id="confirm-text"></p>
+      <div class="dlg-actions">
+        <button class="btn" type="button" id="confirm-cancel">Cancelar</button>
+        <button class="btn danger" type="button" id="confirm-ok">Excluir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="../themes/themes.js"></script>
+  <script src="../themes/theme.js"></script>
+  <script src="../dashboard/icons.js"></script>
+  <script src="vault.js"></script>
+</body>
+</html>

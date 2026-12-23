@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt-BR" data-surface="panel">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com">
+  <title>ULTRON · Painel</title>
+  <link rel="stylesheet" href="../themes/emblem.css">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <i class="edge edge-l"></i>
+      <i class="edge edge-r"></i>
+
+      <div class="brand">
+        <div class="eye" aria-hidden="true"></div>
+        <div class="brand-id">
+          <strong>ULTRON</strong>
+          <span id="brand-sub">Painel</span>
+        </div>
+      </div>
+
+      <div class="greet">
+        <h1 id="greet">Olá</h1>
+        <span id="today"></span>
+      </div>
+
+      <div class="top-sys" id="top-sys"></div>
+
+      <div class="top-right">
+        <div class="top-clock"><strong id="clock">--:--</strong><span id="sec">--</span></div>
+        <div class="actions">
+          <button class="icon-btn" id="refresh" type="button" title="Atualizar dados"></button>
+          <button class="icon-btn" id="open-settings" type="button" title="Configurações"></button>
+          <button class="icon-btn close" id="close" type="button" title="Fechar (Esc)"></button>
+        </div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="card c-weather" id="weather">
+        <header class="card-head"><h2>Clima</h2><span class="sub" id="weather-city"></span></header>
+        <div class="card-body" id="weather-body"></div>
+      </section>
+
+      <section class="card c-lang" id="lang">
+        <header class="card-head"><h2>Linguagens</h2><span class="sub">por volume de código</span></header>
+        <div class="card-body" id="lang-body"></div>
+      </section>
+
+      <section class="card c-profile" id="profile">
+        <header class="card-head"><h2>GitHub</h2><span class="sub" id="profile-sub">últimos 12 meses</span></header>
+        <div class="card-body" id="profile-body"></div>
+      </section>
+
+      <section class="card c-heat" id="heat">
+        <header class="card-head">
+          <h2>Dias de trabalho</h2>
+          <span class="sub" id="heat-sub">horas estimadas por dia</span>
+          <span class="info" data-tip="As horas são estimadas pelos horários dos commits: commits com menos de 2 h de intervalo contam como uma sessão contínua, e cada sessão começa valendo 30 min.">?</span>
+          <div class="legend" id="heat-legend"></div>
+        </header>
+        <div class="card-body" id="heat-body"></div>
+      </section>
+
+      <section class="card c-cal" id="calendar">
+        <header class="card-head">
+          <h2 id="cal-title">Calendário</h2>
+          <div class="head-actions">
+            <button class="icon-btn sm" id="cal-prev" type="button" title="Mês anterior"></button>
+            <button class="chip" id="cal-today" type="button">Hoje</button>
+            <button class="icon-btn sm" id="cal-next" type="button" title="Próximo mês"></button>
+          </div>
+        </header>
+        <div class="card-body cal-body">
+          <div class="cal-grid" id="cal-grid"></div>
+          <div class="cal-day">
+            <h3 id="cal-day-title"></h3>
+            <ul class="list" id="cal-events"></ul>
+            <form class="add-row" id="cal-form" autocomplete="off">
+              <input type="time" id="cal-time" aria-label="Horário">
+              <input type="text" id="cal-text" maxlength="200" placeholder="Nova marcação…" aria-label="Descrição">
+              <button class="icon-btn sm solid" type="submit" id="cal-add" title="Adicionar"></button>
+            </form>
+          </div>
+          <div class="cal-next">
+            <h3>Próximos 14 dias</h3>
+            <ul class="list compact" id="cal-upcoming"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card c-rhythm" id="rhythm">
+        <header class="card-head"><h2>Ritmo</h2><span class="sub" id="rhythm-sub">commits por horário</span></header>
+        <div class="card-body" id="rhythm-body"></div>
+      </section>
+
+      <section class="card c-repos" id="repos">
+        <header class="card-head"><h2>Repositórios</h2><span class="sub">mais commits no ano</span></header>
+        <div class="card-body" id="repos-body"></div>
+      </section>
+
+      <section class="card c-tasks" id="tasks">
+        <header class="card-head">
+          <h2>Tarefas</h2>
+          <span class="sub" id="tasks-sub"></span>
+          <button class="chip ghost" id="tasks-clear" type="button">Limpar concluídas</button>
+        </header>
+        <div class="card-body tasks-body">
+          <span class="track tasks-track"><i id="tasks-progress"></i></span>
+          <form class="add-row" id="task-form" autocomplete="off">
+            <input type="text" id="task-text" maxlength="200" placeholder="Adicionar tarefa…" aria-label="Nova tarefa">
+            <button class="icon-btn sm solid" type="submit" id="task-add" title="Adicionar"></button>
+          </form>
+          <ul class="list tasks-list" id="task-list"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="settings">
+    <form id="settings-form" method="dialog" autocomplete="off">
+      <h2>Configurações</h2>
+
+      <label for="city-q">Cidade do clima</label>
+      <div class="city-search">
+        <input id="city-q" type="text" placeholder="Buscar cidade…" spellcheck="false">
+        <div class="city-results" id="city-results"></div>
+      </div>
+      <p class="hint" id="city-current"></p>
+
+      <label for="gh-user">Usuário do GitHub</label>
+      <input id="gh-user" type="text" placeholder="seu-usuario" spellcheck="false" maxlength="39">
+
+      <label for="gh-token">Token do GitHub <em>(opcional)</em></label>
+      <input id="gh-token" type="password" placeholder="ghp_… ou github_pat_…" spellcheck="false">
+      <p class="hint">
+        Sem token: só repositórios públicos (até 20) e 60 consultas por hora.
+        Com um token somente leitura, entram os privados e o limite sobe.
+        O token fica criptografado pelo Windows neste computador.
+      </p>
+      <label class="check" id="gh-token-clear-row"><input type="checkbox" id="gh-token-clear"> Remover token salvo</label>
+
+      <p class="form-error" id="settings-error"></p>
+      <div class="dlg-actions">
+        <button class="btn" type="button" id="settings-cancel">Cancelar</button>
+        <button class="btn primary" type="submit" id="settings-save">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="tip" id="tip" role="tooltip"></div>
+
+  <script src="../themes/themes.js"></script>
+  <script src="../themes/theme.js"></script>
+  <script src="icons.js"></script>
+  <script src="charts.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

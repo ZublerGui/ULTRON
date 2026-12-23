@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-surface="bar">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
-  <title>Jarvis</title>
+  <title>ULTRON</title>
+  <link rel="stylesheet" href="themes/emblem.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,25 +12,111 @@
     <i class="edge edge-l"></i>
     <i class="edge edge-r"></i>
 
-    <section class="who">
-      <div class="orb" id="orb"><span class="core"></span></div>
-      <div class="id">
-        <strong>Jarvis</strong>
-        <span id="status">Pronto</span>
-      </div>
-    </section>
+    <!-- esquerda: identidade e, a uma distância fixa do nome, Wallpaper, Cofre,
+         Desktop e um espaço reservado para uma função futura -->
+    <div class="side side-l">
+      <section class="who">
+        <!-- a imagem vem do tema ativo (renderer/themes/themes.js) -->
+        <div class="eye" id="orb" aria-hidden="true"></div>
+        <div class="id">
+          <strong>ULTRON</strong>
+          <span id="status">Pronto</span>
+        </div>
+      </section>
 
+      <section class="tools">
+        <button class="dash-btn" id="wall-btn" type="button" title="Abrir Wallpaper Engine">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.75"/>
+            <path d="M1.75 11.25L5.5 7.5L8.5 10.5L10.25 8.75L14.25 12.75"/>
+            <circle cx="10.75" cy="5.75" r="1.1"/>
+          </svg>
+          <span>Wallpaper</span>
+        </button>
+        <button class="dash-btn" id="vault-btn" type="button" aria-pressed="false" title="Abrir cofre de senhas">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2.75" y="7" width="10.5" height="7.25" rx="1.75"/>
+            <path d="M5 7V5a3 3 0 0 1 6 0v2"/>
+            <path d="M8 9.75v1.75"/>
+          </svg>
+          <span>Cofre</span>
+        </button>
+        <button class="dash-btn" id="desk-btn" type="button" title="Abrir a pasta Área de Trabalho">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1.75 4.25a1.5 1.5 0 0 1 1.5-1.5h2.9l1.5 1.75h5.1a1.5 1.5 0 0 1 1.5 1.5v6.25a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5z"/>
+            <path d="M1.75 6.75h12.5"/>
+          </svg>
+          <span>Desktop</span>
+        </button>
+        <!-- reservado: a próxima função da barra entra aqui -->
+        <button class="dash-btn slot-btn" id="slot-l-btn" type="button" title="Espaço reservado para uma função futura">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 4.25v7.5M4.25 8h7.5"/>
+          </svg>
+          <span>Em breve</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- centro exato: o símbolo que abre a Central ULTRON (HUD, voz e Claude) -->
     <section class="cmd">
-      <input id="cmd" type="text" placeholder="Diga ao Jarvis o que fazer" autocomplete="off" spellcheck="false">
-      <kbd>Ctrl+Alt+J</kbd>
+      <button class="core-btn" id="central-btn" type="button" aria-pressed="false" aria-label="Central ULTRON" title="Abrir Central ULTRON (Ctrl+Alt+U)">
+        <!-- uma camada por peça que se mexe (o porquê está em styles.css) -->
+        <i class="core-move core-wave" aria-hidden="true"><svg viewBox="0 0 32 32"><circle class="core-halo" cx="16" cy="16" r="10"/></svg></i>
+        <i class="core-move core-turn" aria-hidden="true"><svg viewBox="0 0 32 32"><path class="core-ring" d="M17.74 3.62A12.5 12.5 0 0 1 25.85 8.30M27.59 11.32A12.5 12.5 0 0 1 27.59 20.68M25.85 23.70A12.5 12.5 0 0 1 17.74 28.38M14.26 28.38A12.5 12.5 0 0 1 6.15 23.70M4.41 20.68A12.5 12.5 0 0 1 4.41 11.32M6.15 8.30A12.5 12.5 0 0 1 14.26 3.62"/></svg></i>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><polygon class="core-hex" points="16,8.8 22.24,12.4 22.24,19.6 16,23.2 9.76,19.6 9.76,12.4"/></svg>
+        <i class="core-move core-beat" aria-hidden="true"><svg viewBox="0 0 32 32"><circle class="core-dot" cx="16" cy="16" r="3.1"/></svg></i>
+      </button>
     </section>
 
-    <section class="sys">
-      <div class="meter"><span>CPU</span><i><b id="cpu-bar"></b></i><em id="cpu">--</em></div>
-      <div class="meter"><span>RAM</span><i><b id="ram-bar"></b></i><em id="ram">--</em></div>
-      <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
-    </section>
+    <!-- direita: um espaço reservado, WhatsApp, Painel e Tema, à mesma distância
+         das informações adicionais -->
+    <div class="side side-r">
+      <section class="tools">
+        <!-- reservado: a próxima função da barra entra aqui -->
+        <button class="dash-btn slot-btn" id="slot-r-btn" type="button" title="Espaço reservado para uma função futura">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 4.25v7.5M4.25 8h7.5"/>
+          </svg>
+          <span>Em breve</span>
+        </button>
+        <button class="dash-btn" id="wa-btn" type="button" title="Abrir o WhatsApp">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 1.75a6.25 6.25 0 1 1-3.05 11.7l-3.2.8.84-3.1A6.25 6.25 0 0 1 8 1.75z"/>
+            <path class="fill" d="M5.6 5.05c.17-.36.43-.4.62-.4.17 0 .32.05.45.36l.5 1.2c.08.2.04.4-.08.55l-.33.4c-.08.1-.08.24 0 .36.42.72 1.02 1.3 1.75 1.7.12.06.26.04.35-.06l.42-.48c.14-.16.36-.2.55-.12l1.2.55c.27.13.32.32.3.5-.05.6-.6 1.2-1.35 1.25-.7.05-1.7-.2-2.9-1.2-1.2-1-1.75-2.05-1.85-2.75-.07-.5.12-.97.37-1.36z"/>
+          </svg>
+          <span>WhatsApp</span>
+        </button>
+        <button class="dash-btn" id="dash-btn" type="button" aria-pressed="false" title="Abrir painel">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.75" y="1.75" width="5.5" height="7" rx="1.5"/>
+            <rect x="8.75" y="1.75" width="5.5" height="4" rx="1.5"/>
+            <rect x="8.75" y="7.25" width="5.5" height="7" rx="1.5"/>
+            <rect x="1.75" y="10.25" width="5.5" height="4" rx="1.5"/>
+          </svg>
+          <span>Painel</span>
+        </button>
+        <!-- Tema: clicar abre o próprio botão, que vira a fileira com o olho de cada
+             tema (montada pelo renderer.js a partir de themes.js). Fica tudo dentro da
+             barra. A roda do mouse em cima dele também troca de tema. -->
+        <div class="theme-switch" id="theme-switch">
+          <button class="dash-btn" id="theme-btn" type="button" aria-expanded="false" aria-controls="theme-rail" title="Trocar tema (clique, ou gire a roda do mouse)">
+            <!-- o emblema do tema ativo (o mesmo da imagem ao lado do nome), parado -->
+            <span class="theme-emblem" aria-hidden="true"></span>
+            <span>Tema</span>
+          </button>
+          <div class="theme-rail" id="theme-rail" role="radiogroup" aria-label="Temas" inert></div>
+        </div>
+      </section>
+
+      <!-- informações adicionais: hora e dia -->
+      <section class="sys">
+        <div class="clock"><strong id="time">--:--</strong><span id="date"></span></div>
+      </section>
+    </div>
   </div>
+  <script src="themes/themes.js"></script>
+  <script src="themes/theme.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

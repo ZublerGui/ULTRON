@@ -1,10 +1,77 @@
+/* Visual de base: vidro fumê neutro, texto branco. O tema ativo só dá a pitada
+   de cor: sobrescreve os acentos (nome, brilho, fio de luz, ícones e bordas dos
+   botões, foco) em renderer/themes/themes.js, chave "bar". O vidro e o
+   texto continuam os mesmos em todos os temas, para o wallpaper aparecer atrás. */
 :root {
-  --ice: #dff5ff;
-  --muted: rgba(200, 230, 245, 0.62);
-  --cyan: #58d6ff;
-  --line: rgba(170, 230, 255, 0.6);
+  --text: #f5f8fb;
+  --muted: rgba(236, 241, 246, 0.84);
+  --primary: #e8ebef;     /* 30%: destaques principais */
+  --secondary: #ffffff;   /* 10%: acentos pequenos */
   --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --font-num: 'Bahnschrift', 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+
+  /* Vidro fumê neutro: nada de cor, só uma fumaça leve que escurece para baixo
+     (o véu que segura o texto branco sobre wallpaper claro).
+     Suba os alfas para mais leitura, desça para ver mais o que está atrás. */
+  --smoke-top: rgba(20, 22, 26, 0.34);
+  --smoke-bottom: rgba(6, 7, 9, 0.56);
+  /* brilho do tema dentro do vidro, atrás da imagem (bem fraco) */
+  --tint: transparent;
+
+  /* Halo escuro atrás das letras: mantém a leitura em qualquer fundo. */
+  --legible:
+    0 0 1px rgba(0, 0, 0, 0.9),
+    0 1px 2px rgba(0, 0, 0, 0.75),
+    0 0 8px rgba(0, 0, 0, 0.6);
+
+  /* Fumê mais denso atrás de cada grupo de texto, com borda difusa. */
+  --scrim: radial-gradient(closest-side, rgba(4, 5, 7, 0.55), rgba(4, 5, 7, 0.32) 60%, transparent);
+
+  /* nome ULTRON e brilho da imagem */
+  --name: linear-gradient(90deg, #fff 0%, #e4e7eb 55%, #b4bac2 100%);
+  /* contorno escuro: o nome colorido continua legível sobre wallpaper claro */
+  --name-shadow: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+  --glow: rgba(255, 255, 255, 0.22);
+  --glow-strong: rgba(255, 255, 255, 0.45);
+  /* fio na borda de baixo do vidro */
+  --line: rgba(255, 255, 255, 0.14);
+  --focus: rgba(255, 255, 255, 0.75);
+
+  /* botões (Tema, Cofre, Wallpaper, Painel): pastilha de vidro; o tema pinta
+     o ícone, a borda, o hover e o estado ligado */
+  --ctl-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  --ctl-icon: var(--text);
+  --ctl-bg-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06));
+  --ctl-border: rgba(255, 255, 255, 0.18);
+  --ctl-border-hover: rgba(255, 255, 255, 0.3);
+  --ctl-text: var(--text);
+  --ctl-text-shadow: var(--legible);
+  --ctl-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.4);
+  /* botão ligado (painel ou cofre aberto, seletor de temas aberto, tema escolhido) */
+  --ctl-on-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(220, 224, 230, 0.75));
+  --ctl-on-border: rgba(255, 255, 255, 0.9);
+  --ctl-on-text: #0b0c0e;
+  --ctl-on-icon: var(--ctl-on-text);
+  --ctl-on-shadow: inset 0 1px 0 #fff, 0 0 10px rgba(255, 255, 255, 0.25);
+
+  /* campo de comando e tecla do atalho */
+  --field-bg: linear-gradient(180deg, rgba(0, 0, 0, 0.30), rgba(0, 0, 0, 0.16));
+  --field-bg-focus: linear-gradient(180deg, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0.22));
+  --field-border: rgba(255, 255, 255, 0.14);
+  --field-text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+  --field-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.14);
+  --kbd-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03));
+  --kbd-border: rgba(255, 255, 255, 0.16);
+
+  /* distância entre o nome ULTRON e Wallpaper/Cofre, e a mesma entre
+     Painel/Tema e as informações adicionais */
+  --group-gap: 28px;
+
+  /* hexágono e ponto do meio do símbolo da Central (o tema pode trocar) */
+  --core-accent: var(--secondary);
+  /* distância entre um botão e o próximo (16 px + 60%) */
+  --btn-gap: 25.6px;
+
 }
 
 * { box-sizing: border-box; }
@@ -14,127 +81,191 @@ html, body {
   margin: 0;
   overflow: hidden;
   background: transparent;
-  color: var(--ice);
+  color: var(--text);
   font: 12px/1.2 var(--font-ui);
+  text-shadow: var(--legible);
   user-select: none;
 }
 
 /* ---------- o vidro ---------- */
 .bar {
   position: relative;
+  isolation: isolate;
   height: 100%;
   display: grid;
-  grid-template-columns: 1fr minmax(260px, 480px) 1fr;
+  /* O símbolo da Central fica no centro exato: as duas laterais têm o MESMO mínimo
+     (--side, a maior das duas larguras de conteúdo, medida pelo renderer.js),
+     então o grid as deixa sempre iguais. */
+  grid-template-columns: minmax(var(--side, 0px), 1fr) auto minmax(var(--side, 0px), 1fr);
+  column-gap: 16px;
   align-items: center;
   padding: 0 24px;
-  /* Com o acrylic do Windows atrás, esta camada só dá o tom e o brilho. */
+  /* A janela é transparente: estas camadas são o vidro inteiro. */
   background:
-    linear-gradient(180deg, rgba(140, 205, 255, 0.16) 0%, rgba(14, 28, 52, 0.28) 55%, rgba(6, 12, 26, 0.46) 100%);
+    /* grão fino da superfície */
+    url('glass-noise.svg'),
+    /* reflexo especular: a metade de cima pega mais luz e quebra no meio */
+    linear-gradient(180deg,
+      rgba(255, 255, 255, 0.13) 0%,
+      rgba(255, 255, 255, 0.07) 38%,
+      rgba(255, 255, 255, 0.02) 50%,
+      rgba(255, 255, 255, 0) 51%),
+    /* a pitada de cor do tema, saindo de trás da imagem */
+    radial-gradient(ellipse 18% 220% at 0% 50%, var(--tint), transparent 70%),
+    /* corpo do vidro, fumê neutro */
+    linear-gradient(180deg, var(--smoke-top) 0%, var(--smoke-bottom) 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.30),
-    inset 0 -1px 0 rgba(88, 214, 255, 0.38);
+    /* aresta de cima pegando luz, com o degrau da espessura logo abaixo */
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.07),
+    /* aresta de baixo: sombra fina e a luz refratada pela espessura */
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    inset 0 -2px 0 rgba(255, 255, 255, 0.16),
+    /* luz presa dentro do vidro */
+    inset 0 0 22px rgba(255, 255, 255, 0.035);
 }
 
-/* Sem acrylic (Windows 10 / 11 antigo): vidro simulado, mais opaco. */
-html[data-mode='fallback'] .bar {
-  border-radius: 10px;
+/* Reflexos da sala sobre o vidro: dois pontos de luz e faixas diagonais. */
+.bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(40, 62, 96, 0.90) 0%, rgba(10, 20, 40, 0.93) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(88, 214, 255, 0.38),
-    inset 0 0 0 1px rgba(150, 210, 255, 0.14);
+    radial-gradient(ellipse 22% 160% at 14% -40%, rgba(255, 255, 255, 0.20), transparent 70%),
+    radial-gradient(ellipse 30% 140% at 78% -55%, rgba(255, 255, 255, 0.12), transparent 70%),
+    linear-gradient(112deg,
+      transparent 0 31%,
+      rgba(255, 255, 255, 0.055) 31% 33.5%,
+      transparent 33.5% 34.2%,
+      rgba(255, 255, 255, 0.035) 34.2% 34.8%,
+      transparent 34.8% 66%,
+      rgba(255, 255, 255, 0.045) 66% 69%,
+      transparent 69%);
 }
 
-/* ---------- bordas duplicadas (profundidade) ---------- */
+/* Fio de luz na borda de baixo: a cor de destaque do tema. */
+.bar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, var(--line) 12%, var(--line) 88%, transparent 100%);
+}
+
+/* ---------- laterais: a espessura do vidro ---------- */
 .edge {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 9px;
+  width: 10px;
   pointer-events: none;
 }
-.edge-l { left: 0;  background: linear-gradient(90deg,  rgba(88, 214, 255, 0.20), transparent); }
-.edge-r { right: 0; background: linear-gradient(270deg, rgba(88, 214, 255, 0.20), transparent); }
+.edge-l { left: 0;  background: linear-gradient(90deg,  rgba(255, 255, 255, 0.10), transparent); }
+.edge-r { right: 0; background: linear-gradient(270deg, rgba(255, 255, 255, 0.10), transparent); }
 
-/* linha externa: altura total */
+/* face externa: clara em cima, some embaixo */
 .edge::before {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
   width: 1px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), var(--line) 50%, rgba(170, 230, 255, 0.25));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.30) 55%, rgba(255, 255, 255, 0.08));
 }
-/* linha interna: recuada e mais fraca, vira um degrau de vidro */
+/* face interna: o reflexo do outro lado da espessura */
 .edge::after {
   content: '';
   position: absolute;
-  top: 5px;
-  bottom: 5px;
+  top: 4px;
+  bottom: 4px;
   width: 1px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(88, 214, 255, 0.35));
-  box-shadow: 0 0 6px rgba(88, 214, 255, 0.35);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.10));
 }
 .edge-l::before { left: 0; }
-.edge-l::after  { left: 6px; }
+.edge-l::after  { left: 4px; }
 .edge-r::before { right: 0; }
-.edge-r::after  { right: 6px; }
+.edge-r::after  { right: 4px; }
 
-/* ---------- esquerda: identidade ---------- */
+/* ---------- laterais ----------
+   esquerda: [imagem ULTRON] --group-gap-- [Wallpaper] [Cofre] [Desktop] [Em breve]
+   direita:  [Em breve] [WhatsApp] [Painel] [Tema] --group-gap-- [hora  SEG, 21 DEZ]
+   Entre um botão e outro: --btn-gap. */
+.side {
+  display: flex;
+  align-items: center;
+  column-gap: var(--group-gap);
+  align-self: stretch;
+  min-width: 0;
+}
+.side-l { justify-content: flex-start; }
+.side-r { justify-content: flex-end; }
+.side > * { flex: none; }
+
+.who,
+.sys {
+  /* o fumê local ocupa a altura toda da barra e passa um pouco das laterais */
+  margin: 0 -28px;
+  padding: 0 28px;
+  align-self: stretch;
+  background: var(--scrim);
+}
+
 .who {
-  justify-self: start;
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 0;
 }
 
-.orb {
-  position: relative;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid rgba(160, 230, 255, 0.55);
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.35), rgba(88, 214, 255, 0.12) 60%, transparent 72%);
-  box-shadow: 0 0 10px rgba(88, 214, 255, 0.45), inset 0 0 6px rgba(88, 214, 255, 0.40);
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--btn-gap);
 }
-.orb::before {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  border: 1px solid rgba(160, 230, 255, 0.35);
-}
-.core {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #eaffff;
-  box-shadow: 0 0 8px 2px var(--cyan);
-  animation: breathe 3.4s ease-in-out infinite;
-}
-.orb[data-state='busy'] .core { animation-duration: 0.8s; }
 
-@keyframes breathe {
-  50% { transform: scale(0.7); opacity: 0.75; }
+/* a imagem do tema (as camadas e o giro estão em themes/emblem.css) */
+.eye {
+  /* 10% maior que antes (24 px): os detalhes da roda pedem mais pixels */
+  --eye-size: 26.4px;
+  --eye-glow: var(--glow);
+  --eye-blur: 6px;
+  --eye-glow-strong: var(--glow-strong);
+  --eye-blur-strong: 10px;
+  --eye-breath: running;
 }
+.eye:hover .eye-turn { animation-duration: 1.2s; }
+/* ocupado (processando um comando): gira rápido */
+.eye[data-state='busy'] .eye-turn { animation-duration: 0.9s; }
 
 .id {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 1px;
   min-width: 0;
 }
 .id strong {
-  font: 600 12.5px/1 var(--font-ui);
-  letter-spacing: 0.02em;
+  font: 600 12px/1 var(--font-num);
+  letter-spacing: 0.22em;
+  background: var(--name);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* text-shadow ficaria por cima do degradê; a sombra vem do filtro */
+  text-shadow: none;
+  filter: var(--name-shadow);
 }
 .id span {
-  max-width: 220px;
+  /* o status não empurra Wallpaper/Cofre: não conta na largura (só o nome
+     conta) e pode usar o espaço até perto do Wallpaper, depois corta com … */
+  contain: inline-size;
+  width: calc(100% + var(--group-gap) - 6px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -142,93 +273,284 @@ html[data-mode='fallback'] .bar {
   color: var(--muted);
 }
 
-/* ---------- centro: comando ---------- */
+/* ---------- centro: o símbolo da Central ULTRON ----------
+   Um núcleo pequeno: anel de seis arcos (gira devagar), hexágono e o ponto de
+   energia no meio, nas cores do tema. Pulsa enquanto a Central ouve ou fala. */
 .cmd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.core-btn {
   position: relative;
-  display: flex;
-  align-items: center;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--ctl-border);
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 62%),
+    var(--field-bg);
+  box-shadow: var(--field-shadow), 0 0 8px color-mix(in srgb, var(--primary) 25%, transparent);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
-.cmd input {
-  width: 100%;
-  height: 24px;
-  padding: 0 84px 0 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
-  color: var(--ice);
-  font: 12px var(--font-ui);
-  outline: none;
-  user-select: text;
-  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
-}
-.cmd input::placeholder { color: var(--muted); }
-.cmd input:focus {
-  border-color: rgba(88, 214, 255, 0.85);
-  background: rgba(255, 255, 255, 0.10);
-  box-shadow: 0 0 0 2px rgba(88, 214, 255, 0.22), inset 0 1px 3px rgba(0, 0, 0, 0.35);
-}
-.cmd kbd {
+/* Uma camada por peça que se mexe (halo, anel, ponto), pelo mesmo motivo da imagem do tema
+   (themes/emblem.css): a peça é desenhada uma vez e a placa de vídeo só move a imagem
+   pronta. Anime só transform e opacity. */
+.core-btn > * {
   position: absolute;
-  right: 10px;
-  font: 10px var(--font-num);
-  color: var(--muted);
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  overflow: visible;
   pointer-events: none;
-  transition: opacity 0.15s;
 }
-.cmd:focus-within kbd { opacity: 0; }
+.core-move svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.core-move { will-change: transform, opacity; }
+.core-turn { animation: core-spin 14s linear infinite; }
+.core-beat { animation: core-breathe 3.2s ease-in-out infinite; }
+.core-wave { opacity: 0; }
+.core-ring {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1.5px var(--glow-strong));
+}
+.core-hex {
+  fill: color-mix(in srgb, var(--primary) 14%, transparent);
+  stroke: var(--core-accent);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+.core-dot {
+  fill: var(--core-accent);
+  filter: drop-shadow(0 0 2px var(--core-accent)) drop-shadow(0 0 4px var(--glow-strong));
+}
+.core-halo {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 0.6;
+}
+.core-btn:hover {
+  border-color: var(--ctl-border-hover);
+  box-shadow: var(--field-shadow), 0 0 12px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+.core-btn:hover .core-turn { animation-duration: 3s; }
+.core-btn:active { transform: scale(0.96); }
+.core-btn:focus-visible { outline: none; border-color: var(--focus); }
+/* Central aberta */
+.core-btn[aria-pressed='true'] {
+  border-color: var(--ctl-on-border);
+  box-shadow: var(--field-shadow), 0 0 14px color-mix(in srgb, var(--primary) 60%, transparent);
+}
+/* ouvindo / voz / falando: o halo pulsa para fora; pensando: o anel acelera */
+.core-btn[data-voice='listening'] .core-wave,
+.core-btn[data-voice='voice'] .core-wave,
+.core-btn[data-voice='speaking'] .core-wave { animation: core-pulse 1.6s ease-out infinite; }
+.core-btn[data-voice='voice'] .core-wave,
+.core-btn[data-voice='speaking'] .core-wave { animation-duration: 0.7s; }
+.core-btn[data-voice='thinking'] .core-turn,
+.core-btn[data-voice='transcribing'] .core-turn { animation-duration: 1.1s; }
+@keyframes core-spin { to { transform: rotate(360deg); } }
+@keyframes core-breathe { 50% { transform: scale(0.72); opacity: 0.8; } }
+@keyframes core-pulse { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(1.55); } }
 
-/* ---------- direita: sistema ---------- */
+/* ---------- direita: informações adicionais (hora e dia) ----------
+   O dia usa a mesma fonte e cor da hora, um pouco menor, com folga entre os dois. */
 .sys {
-  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 16px;
-}
-.meter {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
-  color: var(--muted);
-}
-.meter i {
-  width: 34px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-.meter b {
-  display: block;
-  height: 100%;
-  width: 0;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(88, 214, 255, 0.6), var(--cyan));
-  transition: width 0.6s ease;
-}
-.meter em {
-  min-width: 26px;
-  font: normal 11px var(--font-num);
-  color: var(--ice);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .clock {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-}
-.clock strong {
-  font: 600 15px/1 var(--font-num);
+  gap: 12px;
+  white-space: nowrap;
+  font-family: var(--font-num);
+  font-weight: 600;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+.clock strong {
+  font-weight: inherit;   /* <strong> viraria 700; hora e dia no mesmo peso */
+  font-size: 15px;
+  line-height: 1;
+}
 .clock span {
-  font-size: 10.5px;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+/* botões da barra (Tema, Cofre, Wallpaper e Painel): uma pastilha de vidro */
+.dash-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 10px 0 8px;
+  border-radius: 11px;
+  border: 1px solid var(--ctl-border);
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-shadow);
+  color: var(--ctl-text);
+  font: 11px/1 var(--font-ui);
+  text-shadow: var(--ctl-text-shadow);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.dash-btn > svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  color: var(--ctl-icon);
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: color 0.15s;
+}
+/* botão Tema: o emblema do tema ativo no lugar do ícone de linha. Fica parado
+   (não compete com a imagem girando ao lado do nome) e um pouco maior que os
+   ícones (13 px) para o desenho ser lido. */
+.theme-emblem {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 2px var(--glow));
+}
+.theme-emblem svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dash-btn:hover {
+  background: var(--ctl-bg-hover);
+  border-color: var(--ctl-border-hover);
+}
+.dash-btn:active { transform: translateY(0.5px); }
+.dash-btn:focus-visible { outline: none; border-color: var(--focus); }
+.dash-btn[aria-pressed='true'],
+.dash-btn[aria-expanded='true'] {
+  background: var(--ctl-on-bg);
+  border-color: var(--ctl-on-border);
+  color: var(--ctl-on-text);
+  text-shadow: none;
+  box-shadow: var(--ctl-on-shadow);
+}
+.dash-btn[aria-pressed='true'] > svg,
+.dash-btn[aria-expanded='true'] > svg { color: var(--ctl-on-icon); }
+
+/* seletor de temas: o botão Tema se abre no lugar e vira a fileira de olhos.
+   O botão e a fileira ocupam o mesmo espaço; a largura (--w, medida pelo
+   renderer.js) desliza de um para o outro e empurra os vizinhos junto. */
+.theme-switch {
+  position: relative;
+  height: 22px;
+  width: var(--w, auto);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-switch .dash-btn {
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, opacity 0.14s, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-switch.open .dash-btn { opacity: 0; transform: scale(0.8); pointer-events: none; }
+.theme-rail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 3px;
+  border-radius: 11px;
+  border: 1px solid var(--ctl-border);
+  background: var(--ctl-bg);
+  box-shadow: var(--ctl-shadow), 0 0 12px var(--tint);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.16s, visibility 0s 0.16s;
+}
+.theme-switch.open .theme-rail { opacity: 1; visibility: visible; transition: opacity 0.16s; }
+.theme-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  /* entram um depois do outro (--i) */
+  opacity: 0;
+  transform: scale(0.3) rotate(-90deg);
+  transition: transform 0.18s, opacity 0.12s;
+}
+.theme-switch.open .theme-dot {
+  opacity: 1;
+  transform: none;
+  transition: transform 0.34s cubic-bezier(0.2, 1.4, 0.4, 1) calc(var(--i) * 28ms), opacity 0.16s calc(var(--i) * 28ms);
+}
+.theme-dot .eye-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  transition: transform 0.18s cubic-bezier(0.2, 1.4, 0.4, 1), filter 0.18s;
+}
+.theme-dot .eye-dot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* parado; gira só o que está embaixo do mouse */
+.theme-dot .emblem-spin { animation: eye-spin 1.4s cubic-bezier(0.6, 0.05, 0.3, 1) infinite paused; }
+.theme-dot:hover .emblem-spin,
+.theme-dot:focus-visible .emblem-spin { animation-play-state: running; }
+.theme-dot:hover .eye-dot,
+.theme-dot:focus-visible .eye-dot { transform: scale(1.14); filter: drop-shadow(0 0 4px var(--dot)); }
+.theme-dot:focus { outline: none; }
+/* o tema em uso: um traço aceso embaixo, na cor dele */
+.theme-dot::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 11px;
+  height: 2px;
+  margin-left: -5.5px;
+  border-radius: 1px;
+  background: var(--dot);
+  box-shadow: 0 0 6px var(--dot);
+  transform: scaleX(0);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-dot[aria-checked='true']::after { transform: none; }
+
+/* partes cheias de um ícone de linha (o fone do WhatsApp) */
+.dash-btn > svg .fill { fill: currentColor; stroke: none; }
+
+/* botões reservados para funções futuras: a mesma pastilha, mais apagada e
+   com borda tracejada, para ficar claro que ainda não fazem nada */
+.slot-btn {
+  border-style: dashed;
+  background: transparent;
+  box-shadow: none;
   color: var(--muted);
+}
+.slot-btn > svg { color: var(--muted); }
+.slot-btn:hover { background: var(--ctl-bg); }
+
+/* tela estreita (notebook 1080p com escala de 175%, por exemplo): sem os espaços
+   reservados e com os botões mais juntos, para o símbolo da Central continuar no
+   centro e a data não sair da tela, mesmo com a fileira de temas aberta */
+@media (max-width: 1300px) {
+  :root { --btn-gap: 12px; }
+  .slot-btn { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .core { animation: none; }
-  .meter b, .cmd input, .cmd kbd { transition: none; }
+  .theme-dot .emblem-spin, .core-move { animation: none !important; }
+  .core-btn, .dash-btn, .theme-switch, .theme-rail, .theme-dot, .theme-dot .eye-dot { transition: none !important; }
 }
