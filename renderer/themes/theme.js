@@ -13,6 +13,35 @@
 
   const find = (id) => themes.find((t) => t.id === id) || themes[0];
 
+  // O emblema da imagem que gira (".eye") vai em camadas: o que vem antes do grupo
+  // "emblem-spin", ele, e o que vem depois. O porquê está em emblem.css.
+  function draw(el, theme) {
+    el.innerHTML = theme.emblem;
+    if (!el.classList.contains('eye')) return;
+    const base = el.querySelector('svg');
+    const spin = [...base.querySelectorAll('.emblem-spin')];
+    if (spin.length === 1 && spin[0].parentNode === base) {
+      const layer = () => {
+        const svg = base.cloneNode(false);
+        svg.removeAttribute('data-emblem');
+        return svg;
+      };
+      const top = layer(), art = layer();
+      while (spin[0].nextSibling) top.append(spin[0].nextSibling);
+      art.append(spin[0]);
+      // quem gira é uma caixa HTML: a animação de um <svg> não vai para a placa de vídeo
+      const turn = document.createElement('i');
+      turn.className = 'eye-turn';
+      turn.append(art);
+      base.after(turn, top);
+    }
+    for (const name of ['eye-halo strong', 'eye-halo']) {
+      const halo = document.createElement('i');
+      halo.className = name;
+      el.prepend(halo);
+    }
+  }
+
   function apply(id) {
     const theme = find(id);
     if (!theme) return;
@@ -22,7 +51,7 @@
     setVars = Object.keys(vars);
     root.dataset.theme = theme.id;
     if (current !== theme.id) {
-      for (const el of document.querySelectorAll('.eye, .theme-emblem')) el.innerHTML = theme.emblem;
+      for (const el of document.querySelectorAll('.eye, .theme-emblem')) draw(el, theme);
     }
     current = theme.id;
     document.dispatchEvent(new CustomEvent('ultron:theme', { detail: theme }));

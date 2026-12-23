@@ -27,7 +27,7 @@ html, body {
   user-select: none;
   /* véu escuro com o brilho do tema no centro: a área de trabalho aparece bem de leve */
   background:
-    radial-gradient(ellipse 55% 50% at 50% 40%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 50% 40%, color-mix(in srgb, var(--halo, var(--primary)) 9%, transparent), transparent 70%),
     radial-gradient(ellipse 120% 90% at 50% 45%, rgba(4, 6, 9, 0.84), rgba(1, 2, 4, 0.95));
 }
 
@@ -40,6 +40,65 @@ button, input { font: inherit; color: inherit; }
   height: 100%;
   display: block;
 }
+
+/* ---------- abertura (intro.js) ----------
+   O canvas da animação fica por cima de tudo. Enquanto ela cobre a tela o HUD fica
+   escondido, e até as pálpebras se fecharem nem o véu aparece: o que se vê por trás
+   é a área de trabalho. */
+#intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+html[data-intro='running']:not([data-lids='closed']),
+html[data-intro='running']:not([data-lids='closed']) body { background: none; }
+/* escondidos por opacidade (0,002 não acende nenhum pixel), e não por visibility: assim
+   a placa de vídeo já deixa tudo pronto e o portal abre sem engasgar */
+html[data-intro='running'] :is(#hud, .scan, .top, .stack, .log, .line-legend, .ask) {
+  opacity: 0.002;
+  pointer-events: none;
+}
+html:is([data-intro='running'], [data-intro='reveal']) :is(.top, .stack .holo, .log, .line-legend, .ask) { will-change: transform, translate, opacity; }
+
+/* (a cintilação do .scan anima a opacidade e venceria a regra de cima) */
+html[data-intro='running'] .scan { animation: none; }
+
+/* enquanto os shaders compilam (só demora na primeira vez): um fio de luz onde o olho vai
+   se abrir, para o clique nunca parecer ignorado */
+html[data-intro='running']:not([data-lids]) body::before {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--eye-y, 42%);
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary) 30%, #fff 50%, var(--primary) 70%, transparent);
+  box-shadow: 0 0 18px 2px var(--glow-strong);
+  animation: in-line 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both, blink 0.5s ease-in-out 0.7s infinite alternate;
+}
+@keyframes in-line { from { opacity: 0; transform: scaleX(0); } }
+
+/* entrada dos quadros quando o portal abre: só transform/translate e opacity, que a
+   placa de vídeo anima sozinha. Cada um vem do lado dele, em cascata. */
+html[data-intro='reveal'] {
+  .top { animation: in-top 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both; }
+  .stack .holo { animation: in-left 0.75s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .stack .holo:nth-child(1) { animation-delay: 0.1s; }
+  .stack .holo:nth-child(2) { animation-delay: 0.18s; }
+  .stack .holo:nth-child(3) { animation-delay: 0.26s; }
+  .log { animation: in-right 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both; }
+  .line-legend { animation: in-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both; }
+  .ask { animation: in-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.32s both; }
+}
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-top { from { opacity: 0; translate: 0 -40px; } }
+@keyframes in-left { from { opacity: 0; transform: perspective(900px) translateX(-90px) rotateY(28deg); } }
+@keyframes in-right { from { opacity: 0; transform: perspective(900px) translateX(90px) rotateY(-28deg); } }
+@keyframes in-up { from { opacity: 0; translate: 0 36px; } }
 
 /* linhas de varredura e vinheta: o "holograma" */
 .scan {
@@ -66,16 +125,12 @@ button, input { font: inherit; color: inherit; }
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.45), transparent);
 }
 .brand { display: flex; align-items: center; gap: 12px; }
+/* a imagem do tema (as camadas e o giro estão em themes/emblem.css) */
 .eye {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  filter: drop-shadow(0 0 8px var(--glow));
+  --eye-size: 34px;
+  --eye-glow: var(--glow);
+  --eye-blur: 8px;
 }
-.eye svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.emblem-spin { transform-origin: 16px 16px; animation: spin 4.5s cubic-bezier(0.6, 0.05, 0.3, 1) infinite; }
-.eye-pupil { transform-origin: 16px 16px; }
-@keyframes spin { to { transform: rotate(360deg); } }
 .brand-id { display: flex; flex-direction: column; gap: 2px; }
 .brand-id strong {
   font: 600 15px/1 var(--font-num);
@@ -171,10 +226,16 @@ button, input { font: inherit; color: inherit; }
 }
 .holo h2::before { content: '◢ '; color: var(--secondary); }
 .holo dl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+/* uma linha: nome à esquerda, valor à direita e, embaixo, a barrinha de uso */
+.holo dl > div {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 6px 14px;
-  margin: 0;
+  column-gap: 14px;
 }
 .holo dt {
   font: 10.5px/1.3 var(--font-num);
@@ -200,7 +261,7 @@ button, input { font: inherit; color: inherit; }
   grid-column: 1 / -1;
   display: block;
   height: 3px;
-  margin: -3px 0 2px;
+  margin: 3px 0 0;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.07);
   overflow: hidden;
@@ -224,7 +285,7 @@ button, input { font: inherit; color: inherit; }
   left: 28px;
   top: 92px;
   bottom: 110px;
-  width: 300px;
+  width: 330px;                 /* 300 px + 10% */
   display: grid;
   grid-template-rows: repeat(3, minmax(min-content, 1fr));
   gap: 16px;
@@ -234,8 +295,16 @@ button, input { font: inherit; color: inherit; }
   min-height: 0;
   padding: 12px 16px;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .stack .holo h2 { margin-bottom: 10px; }
+/* as linhas ocupam o quadro inteiro: a primeira logo abaixo do título, a última
+   rente ao fundo e a sobra dividida igual entre elas (nada vazio embaixo) */
+.stack .holo dl {
+  flex: 1;
+  justify-content: space-between;
+}
 
 /* direita: a conversa, uma mensagem por balão */
 .log {
@@ -303,7 +372,7 @@ button, input { font: inherit; color: inherit; }
 .line-legend {
   position: fixed;
   left: 50%;
-  top: calc(70% + 46px);
+  top: calc(70% + 46px);        /* o central.js ajusta: 46 px abaixo da linha */
   transform: translateX(-50%);
   font: 10.5px/1 var(--font-num);
   letter-spacing: 0.2em;
@@ -416,5 +485,6 @@ dialog button {
 dialog button.ghost { border-color: var(--holo); background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
-  .scan, .emblem-spin, .state i, .log li.pending p::after { animation: none; }
+  html[data-intro='reveal'] :is(.top, .stack .holo, .log, .line-legend, .ask) { animation: in-fade 0.3s ease both; }
+  .scan, .state i, .log li.pending p::after { animation: none; }
 }

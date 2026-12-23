@@ -1,35 +1,16 @@
 // Cofre de senhas no executável empacotado (dist/win-unpacked/ULTRON.exe).
-// Pasta de dados isolada (--user-data-dir) e a entrada de inicialização do
-// Windows é salva antes e restaurada depois, como em packaged.spec.js.
-// A área de transferência real também é restaurada no fim.
+// Pasta de dados isolada (--user-data-dir) e modo invisível (--ultron-hidden),
+// como em packaged.spec.js: a área de transferência do teste é só na memória.
 const { test, expect, _electron: electron } = require('@playwright/test');
-const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const EXE = path.join(__dirname, '..', 'dist', 'win-unpacked', 'ULTRON.exe');
-const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 
 const MASTER = 'Mestra#Teste-2026';
 const SECRET = 'S3nh@SuperSecreta!XYZ-9071';
 const USER = 'joao.cofre.teste';
-
-function readRunEntry() {
-  try {
-    const out = execFileSync('reg', ['query', RUN_KEY, '/v', 'ULTRON'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const m = out.match(/ULTRON\s+REG_SZ\s+(.*)/);
-    return m ? m[1].trim() : null;
-  } catch { return null; }
-}
-
-function restoreRunEntry(value) {
-  if (value === null) {
-    try { execFileSync('reg', ['delete', RUN_KEY, '/v', 'ULTRON', '/f'], { stdio: 'ignore' }); } catch {}
-  } else {
-    execFileSync('reg', ['add', RUN_KEY, '/v', 'ULTRON', '/t', 'REG_SZ', '/d', value, '/f'], { stdio: 'ignore' });
-  }
-}
 
 // Todos os arquivos da pasta de dados (para garantir que a senha não vazou em lugar nenhum).
 function allFiles(dir) {
@@ -47,10 +28,8 @@ test.skip(process.platform !== 'win32', 'O ULTRON é só para Windows');
 test('cofre: abrir pelo botão, criar, editar, buscar, excluir e gravar criptografado', async () => {
   expect(fs.existsSync(EXE), `rode "npm run dist:win" antes (faltando ${EXE})`).toBe(true);
 
-  const savedRun = readRunEntry();
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'ultron-vault-e2e-'));
-  const app = await electron.launch({ executablePath: EXE, args: [`--user-data-dir=${userData}`] });
-  const savedClip = await app.evaluate(({ clipboard }) => clipboard.readText()).catch(() => '');
+  const app = await electron.launch({ executablePath: EXE, args: ['--ultron-hidden', `--user-data-dir=${userData}`] });
 
   const openVault = async (bar) => {
     const [win] = await Promise.all([app.waitForEvent('window'), bar.locator('#vault-btn').click()]);
@@ -213,7 +192,6 @@ test('cofre: abrir pelo botão, criar, editar, buscar, excluir e gravar criptogr
 
     // Com o app fechado (o Chromium solta os arquivos): a senha e a senha mestra
     // não aparecem em nenhum arquivo da pasta de dados.
-    if (savedClip) await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), savedClip).catch(() => {});
     await app.close();
     for (const f of allFiles(userData)) {
       const buf = fs.readFileSync(f);
@@ -223,9 +201,7 @@ test('cofre: abrir pelo botão, criar, editar, buscar, excluir e gravar criptogr
     }
   } finally {
     // ao sair, o próprio app limpa o que o cofre copiou; aqui só devolve o texto que havia antes
-    if (savedClip) await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), savedClip).catch(() => {});
     await app.close().catch(() => {});
-    restoreRunEntry(savedRun);
-    fs.rmSync(userData, { recursive: true, force: true });
+    fs.rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

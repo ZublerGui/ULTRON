@@ -156,7 +156,7 @@ function setupCentral({ icon, onState, onVoice }) {
         nodeIntegration: false,
         sandbox: true,
         spellcheck: false,
-        backgroundThrottling: false     // o HUD e o microfone continuam vivos atrás de outra janela
+        backgroundThrottling: false     // durante a abertura (ver central:settled)
       }
     });
 
@@ -212,6 +212,10 @@ function setupCentral({ icon, onState, onVoice }) {
   const userName = () => { try { return os.userInfo().username; } catch { return process.env.USERNAME || ''; } };
   const status = () => ({ model: brain.model, credential: credentialSource(), hasKey: !!getApiKey(), usage: brain.usage(), user: userName(), version: app.getVersion() });
 
+  // A abertura espera a janela aparecer. A página pergunta (em vez de esperar um aviso do
+  // 'ready-to-show'): esse evento não vem se a janela já estiver visível no primeiro
+  // quadro (dois cliques rápidos no símbolo) nem depois de recarregar.
+  handle('central:when-shown', () => win.isVisible() || new Promise((resolve) => win.once('show', () => resolve(true))));
   handle('central:status', () => status());
   handle('central:set-key', (_e, key) => { saveApiKey(key); return status(); });
   handle('central:reset', () => { brain.reset(); return status(); });
@@ -229,6 +233,9 @@ function setupCentral({ icon, onState, onVoice }) {
   ipcMain.on('central:voice', (e, state) => {
     if (mine(e) && typeof state === 'string' && state.length < 20) onVoice(state);
   });
+  // Abertura terminada: daqui em diante, totalmente coberta por outra janela ou minimizada, a
+  // Central para de desenhar (ninguém vê). O microfone, a transcrição e a conversa seguem.
+  ipcMain.on('central:settled', (e) => { if (mine(e)) win.webContents.setBackgroundThrottling(true); });
   ipcMain.on('central:close', (e) => { if (mine(e)) close(); });
 
   return { toggle, show, close, fit };

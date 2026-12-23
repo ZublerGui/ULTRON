@@ -15,6 +15,7 @@ const api = window.central;
    estado geral
    ===================================================================== */
 const STATE_TEXT = {
+  starting: 'Iniciando',
   idle: 'Microfone desligado',
   listening: 'Ouvindo',
   voice: 'Voz detectada',
@@ -29,7 +30,7 @@ const prefs = {
   tts: localStorage.getItem('tts') !== 'off'
 };
 
-let mode = 'idle';
+let mode = 'starting';
 function setMode(next) {
   if (!STATE_TEXT[next]) next = 'idle';
   if (next === mode && $('state').dataset.state === next) return;
@@ -50,7 +51,7 @@ function settle() {
 /* =====================================================================
    cores do tema (lidas das variáveis CSS que o theme.js aplica)
    ===================================================================== */
-const colors = { p: [232, 235, 239], s: [255, 255, 255] };
+const colors = { p: [232, 235, 239], s: [255, 255, 255], h: [232, 235, 239] };   // principal, detalhe, halo
 const probe = document.createElement('canvas').getContext('2d');
 function toRgb(value, fallback) {
   probe.fillStyle = '#000';
@@ -64,6 +65,8 @@ function readColors() {
   const cs = getComputedStyle(document.documentElement);
   colors.p = toRgb(cs.getPropertyValue('--primary').trim(), colors.p);
   colors.s = toRgb(cs.getPropertyValue('--secondary').trim(), colors.s);
+  // halos quase transparentes sobre preto: o amarelo viraria verde-oliva, então o tema pode dar outro tom
+  colors.h = toRgb(cs.getPropertyValue('--halo').trim() || cs.getPropertyValue('--primary').trim(), colors.p);
   // tema com secundária muito escura (ou igual à primária): clareia para o núcleo aparecer
   const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   if (lum(colors.s) < 60) colors.s = colors.s.map((v) => Math.round(v + (255 - v) * 0.6));
@@ -81,6 +84,7 @@ const BASS_HI = 250;
 
 const audio = {
   on: false,
+  starting: false,   // esperando o Windows liberar o microfone
   ctx: null,
   stream: null,
   src: null,
@@ -108,7 +112,8 @@ const vad = {
 };
 
 async function startMic() {
-  if (audio.on) return;
+  if (audio.on || audio.starting) return;
+  audio.starting = true;
   try {
     audio.stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
@@ -116,12 +121,16 @@ async function startMic() {
   } catch (err) {
     $('s-mic').textContent = err && err.name === 'NotAllowedError' ? 'sem permissão' : 'indisponível';
     $('s-mic').className = 'bad';
+    audio.starting = false;
     setMode('idle');
     return;
   }
   const ctx = audio.ctx || new AudioContext();
   audio.ctx = ctx;
   if (ctx.state === 'suspended') await ctx.resume();
+  audio.starting = false;
+  // desligado enquanto o Windows liberava: não fica escutando
+  if (!prefs.mic) { stopMic(); return; }
   audio.src = ctx.createMediaStreamSource(audio.stream);
   audio.analyser = ctx.createAnalyser();
   audio.analyser.fftSize = FFT;
@@ -271,10 +280,12 @@ const stt = {
   busy: false,
   nextId: 0,
   files: new Map(),
+  form: '',          // como o worker carrega o modelo ('' = o mais econômico; ver stt-worker.js)
+  last: null,        // trecho em transcrição, para repetir se o worker precisar ser trocado
   startWorker() {
     if (this.worker) return;
     try {
-      this.worker = new Worker('stt-worker.js', { type: 'module' });
+      this.worker = new Worker(`stt-worker.js${this.form && `?form=${this.form}`}`, { type: 'module' });
     } catch (err) {
       this.fail('não carregou');
       return;
@@ -295,7 +306,8 @@ const stt = {
     this.busy = true;
     setMode('transcribing');
     const id = ++this.nextId;
-    this.worker.postMessage({ type: 'transcribe', id, audio: audio16k }, [audio16k.buffer]);
+    this.last = { type: 'transcribe', id, audio: audio16k };
+    this.worker.postMessage(this.last);
   },
   onMessage(m) {
     if (m.type === 'progress') {
@@ -304,11 +316,19 @@ const stt = {
       let total = 0;
       for (const f of this.files.values()) { loaded += f.loaded; total += f.total; }
       if (total) setStt(`baixando modelo ${Math.floor((100 * loaded) / total)}%`, 'warn');
+    } else if (m.type === 'restart') {
+      this.worker.terminate();
+      this.worker = null;
+      this.form = m.form;
+      this.warm();
+      if (this.busy && this.last && this.worker) this.worker.postMessage(this.last);
     } else if (m.type === 'ready') {
       this.ready = true;
+      $('s-stt').dataset.light = String(!!m.light);   // carregado pela versão que gasta menos memória
       setStt(`Whisper · ${m.device === 'webgpu' ? 'GPU' : `CPU ${m.threads}×`}`, 'ok');
     } else if (m.type === 'text') {
       this.busy = false;
+      this.last = null;
       const text = m.text.replace(/\s+/g, ' ').trim();
       if (!text || text.length < 2 || HALLUCINATION.test(text)) return settle();
       $('s-stt').title = `última transcrição em ${m.ms} ms`;
@@ -593,6 +613,31 @@ let W = 0;
 let H = 0;
 let DPR = 1;
 
+/* Tamanho e posição do núcleo e da linha de áudio.
+   O núcleo é 40% maior que o original (R = 15% do menor lado da janela -> 21%),
+   desde que caiba: de cima a baixo ele ocupa ~3,16 R (a frase do estado em cima e
+   a de NÚCLEO/ROT embaixo), e embaixo dele ainda vêm a onda, a linha, a legenda dos
+   graves e o campo para digitar. Se não couber, cresce o quanto der (nunca fica
+   menor que o original) e a linha desce para abrir espaço. */
+const HUD_TOP = 72;                    // abaixo do cabeçalho (logo, estado, botões)
+const hud = { R: 0, cx: 0, cy: 0, lineY: 0, cap: 0 };
+
+function fitHud(halfSpace) {
+  const base = Math.min(W, H) * 0.15;
+  const cap = Math.min(H * 0.05, 48);              // altura máxima da onda
+  const lineMax = H - 144;                           // legenda e campo de digitar embaixo
+  const room = lineMax - HUD_TOP - 34 - cap;         // folgas: frases (10 + 14) e onda (10)
+  const fitV = room / 3.16;
+  // dos lados: régua + espectro (~1,62 R + 16) sem chegar nos quadros
+  const fitH = (Math.max(0, halfSpace) - 24) / 1.62;
+  const R = Math.max(base, Math.min(base * 1.4, fitV, fitH));
+  const slack = Math.max(0, room - 3.16 * R);
+  hud.R = R;
+  hud.cap = cap;
+  hud.cy = HUD_TOP + 10 + 1.58 * R + slack * 0.4;
+  hud.lineY = Math.min(lineMax, Math.max(H * 0.7, hud.cy + 1.58 * R + 24 + cap));
+}
+
 // A linha de áudio fica embaixo do núcleo, entre os quadros da esquerda e a conversa (sem passar por baixo deles).
 const lane = { x0: 0, x1: 0 };
 
@@ -600,13 +645,24 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   W = innerWidth;
   H = innerHeight;
-  const left = document.querySelector('.stack').getBoundingClientRect().right;
-  const right = document.querySelector('.log').getBoundingClientRect().left;
-  // simétrica em volta do centro da tela (embaixo do núcleo), até o quadro mais próximo
-  const half = Math.min(W / 2 - Math.max(W * 0.08, left + 48), Math.min(W * 0.92, right - 48) - W / 2);
-  lane.x0 = W / 2 - Math.max(half, W * 0.15);
-  lane.x1 = W / 2 + Math.max(half, W * 0.15);
-  $('line-legend').style.left = `${(lane.x0 + lane.x1) / 2}px`;
+  // (offset*, e não getBoundingClientRect: a posição de layout, sem o deslocamento da abertura)
+  const stack = document.querySelector('.stack');
+  const left = stack.offsetLeft + stack.offsetWidth;
+  const right = document.querySelector('.log').offsetLeft;
+  // O núcleo, a linha e o campo de digitar ficam no meio do espaço entre os
+  // quadros da esquerda e a Transcrição: a mesma distância dos dois lados
+  // (os quadros são mais estreitos que a Transcrição, então não é o meio da tela).
+  const mid = (left + right) / 2;
+  hud.cx = mid;
+  // a linha é simétrica em volta desse meio, até o quadro mais próximo
+  const half = Math.min(mid - Math.max(W * 0.08, left + 48), Math.min(W * 0.92, right - 48) - mid);
+  lane.x0 = mid - Math.max(half, W * 0.15);
+  lane.x1 = mid + Math.max(half, W * 0.15);
+  fitHud(half + 48);
+  const legend = $('line-legend');
+  legend.style.left = `${(lane.x0 + lane.x1) / 2}px`;
+  document.querySelector('.ask').style.left = `${mid}px`;
+  legend.style.top = `${hud.lineY + 46}px`;
   cv.width = Math.round(W * DPR);
   cv.height = Math.round(H * DPR);
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -620,39 +676,211 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-// anéis de segmentos (comprimentos e falhas gerados uma vez)
-const R1 = rng(7);
-const segRings = [0.78, 1.02, 1.22].map((rad, k) => {
-  const segs = [];
-  let a = 0;
-  while (a < Math.PI * 2 - 0.05) {
-    const len = 0.08 + R1() * (k === 1 ? 0.7 : 0.35);
-    const gap = 0.03 + R1() * 0.12;
-    segs.push([a, Math.min(Math.PI * 2, a + len), R1() < 0.25]);
-    a += len + gap;
+/* ---------------------------------------------------------------------
+   Núcleo 3D: o ULTRON como um planeta
+   - esfera de pontos (distribuição de Fibonacci) girando em perspectiva, com
+     luz: um lado iluminado, o outro na sombra, e a borda acesa pela atmosfera;
+     a superfície é empurrada pelos graves (o equador pelos mais fundos) e ondula
+     quando o ULTRON fala; uma faixa de varredura percorre as latitudes;
+   - malha fina de meridianos e paralelos;
+   - grãos de areia: um cinturão inclinado de milhares de grãos (os de dentro
+     orbitam mais rápido, como num planeta de verdade) e uma nuvem de poeira
+     rente à superfície. O que fica atrás do planeta some atrás dele;
+   - brilho do núcleo por dentro, espectro do microfone nas laterais e régua de 360°.
+   --------------------------------------------------------------------- */
+const SPHERE_N = 1400;
+const sphere = (() => {
+  const xyz = new Float32Array(SPHERE_N * 3);
+  const lat = new Float32Array(SPHERE_N);
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < SPHERE_N; i++) {
+    const y = 1 - (2 * (i + 0.5)) / SPHERE_N;
+    const r = Math.sqrt(1 - y * y);
+    const a = golden * i;
+    xyz[i * 3] = Math.cos(a) * r;
+    xyz[i * 3 + 1] = y;
+    xyz[i * 3 + 2] = Math.sin(a) * r;
+    lat[i] = Math.acos(y) / Math.PI;           // 0 no polo de cima, 1 no de baixo
   }
-  return { rad, segs, speed: (k % 2 ? -1 : 1) * (0.05 + k * 0.035), width: k === 1 ? 3 : 1.4 };
-});
+  return { xyz, lat };
+})();
 
-// partículas em órbitas inclinadas (3D simples)
+// aleatório com semente e distribuição normal (o desenho é procedural mas estável)
 const R2 = rng(42);
-const particles = Array.from({ length: 140 }, () => ({
-  r: 1.05 + R2() * 0.9,
-  a: R2() * Math.PI * 2,
-  tilt: (R2() - 0.5) * 1.6,
-  spin: (R2() - 0.5) * 0.9,
-  v: (0.08 + R2() * 0.25) * (R2() < 0.5 ? -1 : 1),
-  size: 0.5 + R2() * 1.6
-}));
+const gauss = () => {
+  const u = Math.max(1e-6, R2());
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R2());
+};
+
+// cinturão: raio (mais denso perto do planeta), ângulo, espessura, velocidade (∝ r^-1,5), tamanho, brilho
+const BELT_N = 2400;
+// inclinação: compensa quase toda a altura da câmera (PITCH 0,4), então o anel é
+// visto quase de lado e a parte da frente cruza o planeta perto do centro (não lá
+// no topo)
+const BELT_TILT = -0.27;
+const BELT_YAW = 0.5;
+const BELT_ROLL = -0.42;          // e mais inclinado em diagonal na tela
+const cosRoll = Math.cos(BELT_ROLL);
+const sinRoll = Math.sin(BELT_ROLL);
+const belt = (() => {
+  const r = new Float32Array(BELT_N), a = new Float32Array(BELT_N), h = new Float32Array(BELT_N);
+  const w = new Float32Array(BELT_N), sz = new Float32Array(BELT_N), lum = new Float32Array(BELT_N);
+  for (let i = 0; i < BELT_N; i++) {
+    // duas faixas com uma divisão no meio (como os anéis de areia de um planeta)
+    const outer = R2() < 0.42;
+    r[i] = outer ? 1.74 + Math.abs(gauss()) * 0.12 : 1.3 + Math.abs(gauss()) * 0.2;
+    a[i] = R2() * Math.PI * 2;
+    h[i] = gauss() * 0.012 * r[i];
+    w[i] = 0.32 / Math.pow(r[i], 1.5);
+    sz[i] = 0.35 + Math.pow(R2(), 3) * 1.1;  // quase todos finos, alguns grãos maiores
+    lum[i] = 0.35 + R2() * 0.65;
+  }
+  return { r, a, h, w, sz, lum };
+})();
+
+// poeira rente à superfície (uma "atmosfera" de grãos), girando devagar com o planeta
+const HAZE_N = 900;
+const haze = (() => {
+  const xyz = new Float32Array(HAZE_N * 3), sz = new Float32Array(HAZE_N), lum = new Float32Array(HAZE_N);
+  for (let i = 0; i < HAZE_N; i++) {
+    let x = gauss(), y = gauss(), z = gauss();
+    const n = Math.hypot(x, y, z) || 1;
+    const r = 1.03 + Math.pow(R2(), 3) * 0.4;     // mais denso perto da superfície
+    xyz[i * 3] = (x / n) * r; xyz[i * 3 + 1] = (y / n) * r; xyz[i * 3 + 2] = (z / n) * r;
+    sz[i] = 0.3 + Math.pow(R2(), 3) * 0.8;
+    lum[i] = 0.3 + R2() * 0.7;
+  }
+  return { xyz, sz, lum };
+})();
+
+const SPEC_N = 40;                               // barras do espectro por lado
+const spec = new Float32Array(SPEC_N);
+
+// Traços em volta do planeta, 10 números cada: ângulo, começo, comprimento, gira com a régua
+// (0 ou 1), cor r g b, opacidade, meia espessura, ponta redonda (0 ou 1)
+const RULER_N = 180;
+const BAR = 10;
+const bars = new Float32Array((RULER_N + SPEC_N * 2) * BAR);
+let rulerFor = '';
+let dial = 0;                                    // quanto a régua já girou
+
+function updateDial(R, gate, dt) {
+  const { p, s } = colors;
+  dial = t * 0.02 * (1 + thinkBoost * 2);
+  // régua de 360°: marcas finas, as de 15° mais longas (refeita só se o tamanho ou a cor mudar)
+  if (rulerFor !== `${R} ${p}`) {
+    rulerFor = `${R} ${p}`;
+    for (let i = 0; i < RULER_N; i++) {
+      const long = i % 15 === 0;
+      bars.set([(i / RULER_N) * Math.PI * 2, R * 1.42 - (long ? 3 : 0), long ? 13 : 4, 1, ...p, long ? 0.45 : 0.18, long ? 0.7 : 0.5, 0], i * BAR);
+    }
+  }
+  // espectro do microfone nas laterais (±60° em volta de 0° e 180°), espelhado
+  const f = audio.freq;
+  const hz = audio.ctx ? audio.ctx.sampleRate / FFT : 11.7;
+  const width = Math.max(1.2, R * 0.012);
+  for (let i = 0; i < SPEC_N; i++) {
+    let v = 0;
+    if (audio.on && f && gate > 0.001) {
+      const lo = 80 * Math.pow(5000 / 80, i / SPEC_N);
+      const hi = 80 * Math.pow(5000 / 80, (i + 1) / SPEC_N);
+      let e = -140;
+      for (let b = Math.floor(lo / hz); b <= Math.ceil(hi / hz); b++) e = Math.max(e, f[b] ?? -140);
+      v = Math.min(1, Math.max(0, (e + 92) / 58)) * gate;
+    }
+    if (speakEnv > 0.02) v = Math.max(v, speakEnv * (0.25 + 0.75 * Math.abs(Math.sin(i * 0.55 + t * 8) * Math.sin(i * 0.21 - t * 5))));
+    v = spec[i] += (v - spec[i]) * Math.min(1, dt * (v > spec[i] ? 18 : 6));
+    const off = ((i + 0.5) / SPEC_N - 0.5) * (Math.PI * 2 / 3);   // -60°..+60°
+    const c = v > 0.55 ? s : p;
+    for (let side = 0; side < 2; side++) {
+      const o = (RULER_N + i * 2 + side) * BAR;
+      bars[o] = side ? Math.PI - off : off;
+      bars[o + 1] = R * 1.42 + 16;
+      bars[o + 2] = 2 + v * R * 0.2;
+      bars[o + 4] = c[0]; bars[o + 5] = c[1]; bars[o + 6] = c[2];
+      bars[o + 7] = 0.16 + v * 0.65;
+      bars[o + 8] = width / 2;
+      bars[o + 9] = 1;
+    }
+  }
+}
+
+// câmera: um pouco acima do equador, a uma distância fixa (perspectiva)
+const PITCH = 0.4;
+const CAM = 4.2;
+const cosP = Math.cos(PITCH);
+const sinP = Math.sin(PITCH);
+// luz vindo do alto à esquerda, um pouco de frente (no espaço da câmera)
+const LIGHT = (() => { const v = [-0.62, -0.5, 0.6]; const n = Math.hypot(...v); return v.map((c) => c / n); })();
+// raio aparente do planeta na tela (em raios da esfera) e limite de oclusão
+const DISC = CAM / Math.sqrt(CAM * CAM - 1);
+let rotY = 0;
+let cosY = 1;
+let sinY = 0;
+const P = new Float32Array(4);                   // saída do view(): x, y, z, escala
+
+function view(x, y, z, spin) {
+  if (spin) {
+    const x1 = x * cosY + z * sinY;
+    z = -x * sinY + z * cosY;
+    x = x1;
+  }
+  const y2 = y * cosP - z * sinP;
+  const z2 = y * sinP + z * cosP;
+  const k = CAM / (CAM - z2);
+  P[0] = x * k; P[1] = y2 * k; P[2] = z2; P[3] = k;
+}
+
+// atrás do planeta e dentro do disco dele: escondido
+const hidden = () => P[2] < 0 && P[0] * P[0] + P[1] * P[1] < DISC * DISC * 0.98;
+
+function bassAt(lat) {
+  const n = audio.bassBins.length;
+  const m = 1 - Math.abs(2 * lat - 1);           // 1 no equador, 0 nos polos
+  const f = (1 - m) * (n - 1);
+  const k0 = Math.floor(f);
+  const k1 = Math.min(n - 1, k0 + 1);
+  return audio.bassBins[k0] + (audio.bassBins[k1] - audio.bassBins[k0]) * (f - k0);
+}
 
 let tPrev = performance.now();
 let t = 0;
 let thinkBoost = 0;
 let speakEnv = 0;
 
+// Montagem do HUD quando o portal da abertura se abre: a areia vem de longe e vira o
+// planeta, a linha de áudio cresce do meio. 0 = tudo espalhado, 1 = pronto.
+const BOOT = 1.5;                                // segundos
+let covered = true;                              // a abertura ainda cobre a tela
+let boot = 0;
+let warm = 4;
+let halfRate = false;
+let tick = 16;                                   // ms entre os quadros do monitor
+let rafPrev = 0;
+const bootStep = (from, to) => 1 - Math.pow(1 - Math.min(1, Math.max(0, (boot - from) / (to - from))), 4);
+
+const atRest = () => audio.gate < 0.01 && audio.bass < 0.005 && audio.level < 0.005 && speakEnv < 0.005 &&
+  thinkBoost < 0.005 && !vad.speaking && !tts.busy() && mode !== 'thinking' && mode !== 'transcribing';
+
 function frame(now) {
+  // portal ainda pequeno e a animação no auge: metade dos quadros basta aqui atrás
+  if (!covered && boot < 0.18 && (halfRate = !halfRate)) return requestAnimationFrame(frame);
+  // Sem voz nem resposta em andamento o planeta anda menos de meio pixel por quadro: num
+  // monitor de 120 Hz ou mais, desenhar um quadro sim e outro não dá na mesma para o olho.
+  tick += (Math.min(50, now - rafPrev) - tick) * 0.05;
+  rafPrev = now;
+  if (boot === 1 && tick < 9.5 && atRest() && (halfRate = !halfRate)) return requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - tPrev) / 1000);
   tPrev = now;
+  // atrás das pálpebras ninguém vê: só os primeiros quadros são desenhados, para o HUD
+  // já estar aquecido quando o portal abrir; depois sobra máquina para a animação
+  if (covered && warm-- <= 0) return requestAnimationFrame(frame);
+  if (!covered && boot < 1) {
+    boot = Math.min(1, boot + dt / BOOT);
+    // o microfone e o Whisper (carrega o modelo na placa de vídeo) só com tudo no lugar,
+    // para a entrada não engasgar
+    if (boot === 1) { if (prefs.mic) startMic(); api.settled(); }
+  }
   t += dt;
   analyse(dt);
 
@@ -664,179 +892,289 @@ function frame(now) {
   speakEnv += (speakTarget - speakEnv) * Math.min(1, dt * 10);
 
   g.clearRect(0, 0, W, H);
-  drawCore(dt, thinking);
+  drawCore(dt);
   drawLine();
-  updateLegend();
+  updateLegend(now);
   requestAnimationFrame(frame);
 }
 
-function drawCore(dt, thinking) {
-  const cx = W / 2;
-  const cy = H * 0.38;
-  const R = Math.min(W, H) * 0.15;
+function drawCore(dt) {
+  const cx = hud.cx;                             // meio entre os quadros e a Transcrição
+  const cy = hud.cy;
+  const R = hud.R;                               // 40% maior que o original quando cabe (fitHud)
+  const Rs = R * 0.62;                           // raio do planeta na tela
+  const px = Math.max(0.7, Rs / 95);             // escala dos pontos
   const { p, s } = colors;
   const energy = Math.max(audio.level, speakEnv * 0.8);
-  const speed = 1 + thinkBoost * 3.5 + energy * 1.5;
+  const gate = audio.gate;
+  const bass = audio.bass;
+  const form = bootStep(0, 0.75);                // o planeta se formando
+  const spinSpeed = 0.2 + thinkBoost * 1.3 + energy * 0.4 + (1 - form) * 5;
+
+  rotY += dt * spinSpeed;
+  cosY = Math.cos(rotY);
+  sinY = Math.sin(rotY);
 
   g.save();
   g.translate(cx, cy);
+  g.globalAlpha = covered ? 1 : bootStep(0, 0.4);
   g.globalCompositeOperation = 'lighter';
 
   // brilho de fundo
-  const glow = g.createRadialGradient(0, 0, R * 0.1, 0, 0, R * 1.9);
-  glow.addColorStop(0, rgba(p, 0.16 + energy * 0.18));
-  glow.addColorStop(0.5, rgba(p, 0.05));
-  glow.addColorStop(1, rgba(p, 0));
+  const glow = g.createRadialGradient(0, 0, Rs * 0.2, 0, 0, R * 1.9);
+  glow.addColorStop(0, rgba(colors.h, 0.12 + energy * 0.14));
+  glow.addColorStop(0.45, rgba(colors.h, 0.035));
+  glow.addColorStop(1, rgba(colors.h, 0));
   g.fillStyle = glow;
   g.beginPath();
   g.arc(0, 0, R * 1.9, 0, Math.PI * 2);
   g.fill();
 
-  // anel externo com 180 marcas
+  // luz do núcleo vista por dentro do planeta
+  const coreR = Rs * (0.13 + energy * 0.07 + Math.sin(t * 2.2) * 0.006);
+  const core = g.createRadialGradient(0, 0, 0, 0, 0, coreR * 3);
+  core.addColorStop(0, rgba([255, 255, 255], 0.75));
+  core.addColorStop(0.14, rgba(s, 0.7));
+  core.addColorStop(0.4, rgba(colors.h, 0.3));
+  core.addColorStop(1, rgba(colors.h, 0));
+  g.fillStyle = core;
+  g.beginPath();
+  g.arc(0, 0, coreR * 3, 0, Math.PI * 2);
+  g.fill();
+
+  // atmosfera: borda acesa em volta do disco do planeta
+  {
+    const r0 = Rs * DISC;
+    const atm = g.createRadialGradient(0, 0, r0 * 0.9, 0, 0, r0 * 1.22);
+    atm.addColorStop(0, rgba(colors.h, 0));
+    atm.addColorStop(0.32, rgba(colors.h, 0.16 + energy * 0.1 + bass * 0.12));
+    atm.addColorStop(1, rgba(colors.h, 0));
+    g.fillStyle = atm;
+    g.beginPath();
+    g.arc(0, 0, r0 * 1.22, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  drawPlanet({ R, Rs, px, energy, gate, bass, form, dt });
+
+  // rótulos: estado em cima, telemetria embaixo
+  g.globalCompositeOperation = 'source-over';
+  g.textAlign = 'center';
+  g.font = `600 10px Bahnschrift, 'Segoe UI', sans-serif`;
+  g.fillStyle = rgba(p, 0.78);
+  g.fillText(STATE_TEXT[mode].toUpperCase().split('').join(' '), 0, -R * 1.58);
+  g.fillStyle = rgba(p, 0.45);
+  const deg = String(Math.round(((rotY * 180) / Math.PI) % 360)).padStart(3, '0');
+  g.fillText(`NÚCLEO ${String(Math.round(energy * 100)).padStart(3, '0')}  ·  ROT ${deg}°  ·  ${nf.format(SPHERE_N + BELT_N + HAZE_N)} PARTÍCULAS`, 0, R * 1.58 + 8);
+  g.restore();
+}
+
+/* ---------------------------------------------------------------------
+   Partículas do planeta: a placa de vídeo calcula e desenha (planet.js). Num PC sem
+   WebGL2, drawPlanet2D faz o mesmo desenho no processador.
+   --------------------------------------------------------------------- */
+const LV = 5;                                    // tons de luz dos pontos e dos grãos
+const MESH_W = 0.7;                              // espessura da malha
+const scatter = (i) => 0.5 + ((i * 7) % 11) * 0.16;   // o quanto cada ponto vem de longe na montagem
+
+// malha fina: 6 meridianos e 5 paralelos em trechos (x, y, z do começo e do fim)
+const mesh = (() => {
+  const STEPS = 48;
+  const out = [];
+  const ring = (at) => {
+    for (let k = 0; k < STEPS; k++) out.push(...at((k / STEPS) * Math.PI * 2), ...at(((k + 1) / STEPS) * Math.PI * 2));
+  };
+  for (let m = 0; m < 6; m++) {
+    const lon = (m / 6) * Math.PI;
+    ring((a) => [Math.sin(a) * Math.cos(lon), Math.cos(a), Math.sin(a) * Math.sin(lon)]);
+  }
+  for (const y of [-0.7, -0.36, 0, 0.36, 0.7]) {
+    const r = Math.sqrt(1 - y * y);
+    ring((a) => [Math.cos(a) * r, y, Math.sin(a) * r]);
+  }
+  return new Float32Array(out);
+})();
+
+const parts = {
+  surface: sphere.xyz,
+  surfaceInfo: new Float32Array(SPHERE_N * 2).map((_, i) => (i % 2 ? scatter(i >> 1) : sphere.lat[i >> 1])),
+  grains: new Float32Array((BELT_N + HAZE_N) * 4),
+  grainsLook: new Float32Array((BELT_N + HAZE_N) * 2),
+  mesh,
+  bars
+};
+for (let i = 0; i < BELT_N; i++) {
+  parts.grains.set([belt.r[i], belt.a[i], belt.h[i], belt.w[i]], i * 4);
+  parts.grainsLook.set([belt.sz[i], belt.lum[i]], i * 2);
+}
+for (let i = 0; i < HAZE_N; i++) {
+  parts.grains.set([haze.xyz[i * 3], haze.xyz[i * 3 + 1], haze.xyz[i * 3 + 2], -1], (BELT_N + i) * 4);
+  parts.grainsLook.set([haze.sz[i], haze.lum[i] * 0.8], (BELT_N + i) * 2);
+}
+// até onde chega o grão mais distante (em raios do planeta), com os graves no máximo
+const REACH = (() => {
+  const r = belt.r.reduce((m, v) => Math.max(m, v), 1.45) * 1.07;
+  return (r * CAM) / Math.sqrt(CAM * CAM - r * r) + 0.05;
+})();
+
+let planet = null;
+try { planet = window.ULTRON_PLANET.create(parts); } catch (err) { console.warn(err); }
+
+let orbit = 0;                                   // quanto o cinturão já andou (soma do tempo x velocidade)
+let push = 1;
+let scan = 0;
+let band = 0;
+const tones = Array.from({ length: 14 }, () => [colors.p, 0]);   // cor e opacidade de cada tom
+
+function drawPlanet({ R, Rs, px, energy, gate, bass, form, dt }) {
+  const { p, s } = colors;
+  updateDial(R, gate, dt);
+  orbit += dt * (1 + thinkBoost * 2.5 + energy * 0.8);
+  push = 1 + bass * 0.07 + (1 - bootStep(0, 1)) * 1.7;
+  scan = ((t * (0.16 + thinkBoost * 0.9)) % 1.3) - 0.15;
+  band = 0.02 + thinkBoost * 0.02;
+  if (orbit > 600) {                             // o ângulo recomeça de vez em quando: número grande perde precisão
+    for (let i = 0; i < BELT_N; i++) parts.grains[i * 4 + 1] = belt.a[i] = (belt.a[i] + belt.w[i] * orbit) % (Math.PI * 2);
+    orbit = 0;
+    if (planet) planet.refresh();
+  }
+  for (let b = 0; b < LV; b++) {
+    const k = (b + 0.5) / LV;
+    tones[b] = [k > 0.75 ? mix(p, s, (k - 0.75) * 2) : p, 0.06 + k * 0.85 + energy * 0.1];
+    tones[6 + b] = [p, 0.08 + k * 0.6];
+  }
+  tones[5] = [s, 0.95];
+  tones[11] = [mix(p, s, 0.6), 0.9];
+  tones[12] = [p, 0.035];
+  tones[13] = [p, 0.15 + energy * 0.12];
+
+  // só o pedaço da tela que o planeta ocupa (na montagem a areia vem de fora: a tela toda)
+  const reach = boot < 1 && !covered ? Infinity : Math.max(REACH * Rs, R * 1.62 + 18) * DPR + 4;
+  const x0 = Math.max(0, Math.floor(hud.cx * DPR - reach)), x1 = Math.min(cv.width, Math.ceil(hud.cx * DPR + reach));
+  const y0 = Math.max(0, Math.floor(hud.cy * DPR - reach)), y1 = Math.min(cv.height, Math.ceil(hud.cy * DPR + reach));
+  const ok = planet && x1 > x0 && y1 > y0 && planet.draw({
+    w: x1 - x0, h: y1 - y0, x: hud.cx * DPR - x0, y: hud.cy * DPR - y0,
+    scale: Rs * DPR, px: px * DPR, lineWidth: MESH_W * DPR,
+    rot: rotY, pitch: PITCH, cam: CAM, disc: DISC, light: LIGHT,
+    bass: audio.bassBins, gate, speak: speakEnv, wave: (t * 9) % (Math.PI * 2), form, scan, band,
+    orbit, push, tilt: BELT_TILT, yaw: BELT_YAW, roll: BELT_ROLL,
+    tones, alpha: g.globalAlpha, dial, dpr: DPR
+  });
+  if (!ok) return drawPlanet2D(Rs, px, gate, form);
   g.save();
-  g.rotate(t * 0.03 * speed);
-  for (let i = 0; i < 180; i++) {
-    const a = (i / 180) * Math.PI * 2;
-    const long = i % 15 === 0;
-    const r0 = R * 1.42;
-    const r1 = r0 + (long ? 10 : 4);
-    g.strokeStyle = rgba(p, long ? 0.55 : 0.22);
-    g.lineWidth = long ? 1.4 : 1;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.drawImage(planet.canvas, x0, y0);
+  g.restore();
+}
+
+function drawPlanet2D(Rs, px, gate, form) {
+  // régua e espectro
+  for (let o = 0; o < bars.length; o += BAR) {
+    const a = bars[o] + bars[o + 3] * dial, r0 = bars[o + 1], r1 = r0 + bars[o + 2];
+    g.strokeStyle = rgba(bars.subarray(o + 4, o + 7), bars[o + 7]);
+    g.lineWidth = bars[o + 8] * 2;
+    g.lineCap = bars[o + 9] ? 'round' : 'butt';
     g.beginPath();
     g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
     g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
     g.stroke();
   }
-  g.restore();
+  g.lineCap = 'butt';
 
-  // anéis de segmentos
-  for (const ring of segRings) {
-    g.save();
-    g.rotate(t * ring.speed * speed);
-    for (const [a0, a1, hot] of ring.segs) {
-      g.strokeStyle = hot ? rgba(s, 0.75) : rgba(p, 0.45);
-      g.lineWidth = ring.width;
-      g.beginPath();
-      g.arc(0, 0, R * ring.rad, a0, a1);
-      g.stroke();
+  // malha fina (o lado de trás quase some)
+  const front = new Path2D();
+  const back = new Path2D();
+  for (let i = 0; i < mesh.length; i += 6) {
+    view(mesh[i], mesh[i + 1], mesh[i + 2], true);
+    const ax = P[0] * Rs, ay = P[1] * Rs, az = P[2];
+    view(mesh[i + 3], mesh[i + 4], mesh[i + 5], true);
+    const path = az + P[2] >= 0 ? front : back;
+    path.moveTo(ax, ay);
+    path.lineTo(P[0] * Rs, P[1] * Rs);
+  }
+  g.lineWidth = MESH_W;
+  for (const [path, k] of [[back, 12], [front, 13]]) { g.strokeStyle = rgba(...tones[k]); g.stroke(path); }
+
+  // superfície: pontos com luz (lado aceso, terminador e lado escuro) + faixa da varredura
+  const path = Array.from({ length: 12 }, () => new Path2D());
+  const { xyz, lat } = sphere;
+  for (let i = 0; i < SPHERE_N; i++) {
+    const la = lat[i];
+    const d = 1 + bassAt(la) * gate * 0.22 + speakEnv * 0.05 * Math.sin(la * 26 - t * 9) + (1 - form) * scatter(i);
+    view(xyz[i * 3] * d, xyz[i * 3 + 1] * d, xyz[i * 3 + 2] * d, true);
+    const nx = P[0] / P[3] / d, ny = P[1] / P[3] / d, nz = P[2] / d;   // normal no espaço da câmera
+    const x = P[0] * Rs, y = P[1] * Rs;
+    // lado de trás: bem apagado; frente: luz difusa + borda (atmosfera)
+    let v;
+    if (nz < 0) v = 0.05 + (1 + nz) * 0.08;
+    else {
+      const diff = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
+      const rim = Math.pow(1 - nz, 3) * 0.55;
+      v = Math.min(1, 0.1 + diff * 0.85 + rim);
     }
-    g.restore();
+    const size = (0.3 + v * 0.75) * px * P[3];
+    const to = path[Math.abs(la - scan) < band && nz > -0.1 ? 5 : Math.min(LV - 1, Math.floor(v * LV))];
+    to.moveTo(x + size, y);
+    to.arc(x, y, size, 0, Math.PI * 2);
   }
 
-  // varredura (radar) — mais rápida pensando
-  g.save();
-  g.rotate(t * (0.6 + thinkBoost * 4));
-  const sweep = g.createConicGradient ? g.createConicGradient(0, 0, 0) : null;
-  if (sweep) {
-    sweep.addColorStop(0, rgba(s, 0.28 + thinkBoost * 0.25));
-    sweep.addColorStop(0.12, rgba(p, 0.0));
-    sweep.addColorStop(1, rgba(p, 0));
-    g.fillStyle = sweep;
-    g.beginPath();
-    g.arc(0, 0, R * 1.2, 0, Math.PI * 2);
-    g.arc(0, 0, R * 0.5, 0, Math.PI * 2, true);
-    g.fill();
-  }
-  g.restore();
-
-  // anel dos graves: cada faixa de 20–250 Hz empurra o anel para fora
-  {
-    const n = audio.bassBins.length;
-    const base = R * 0.58;
-    g.beginPath();
-    for (let i = 0; i <= 120; i++) {
-      const a = (i / 120) * Math.PI * 2 - Math.PI / 2;
-      // espelhado: graves mais fundos no topo e na base
-      const k = Math.abs(((i / 120) * 2 * n) % (2 * n) - n);
-      const k0 = Math.min(n - 1, Math.floor(k));
-      const k1 = Math.min(n - 1, k0 + 1);
-      const f = k - k0;
-      const v = (audio.bassBins[k0] * (1 - f) + audio.bassBins[k1] * f) * audio.gate;
-      const r = base + v * R * 0.16 + Math.sin(a * 6 + t * 2) * speakEnv * R * 0.04;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r;
-      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-    }
-    g.closePath();
-    g.strokeStyle = rgba(s, 0.35 + audio.bass * 0.5);
-    g.lineWidth = 1.2 + audio.bass * 2;
-    g.stroke();
-  }
-
-  // hexágono e triângulo internos
-  g.save();
-  g.rotate(-t * 0.12 * speed);
-  polygon(6, R * 0.48, rgba(p, 0.5), 1.2);
-  g.rotate(t * 0.3 * speed);
-  polygon(3, R * 0.4, rgba(s, 0.3), 1);
-  g.restore();
-
-  // núcleo
-  const coreR = R * (0.2 + energy * 0.08 + Math.sin(t * 2.2) * 0.01);
-  const core = g.createRadialGradient(0, 0, 0, 0, 0, coreR * 2.4);
-  core.addColorStop(0, rgba([255, 255, 255], 0.95));
-  core.addColorStop(0.18, rgba(s, 0.9));
-  core.addColorStop(0.45, rgba(p, 0.45));
-  core.addColorStop(1, rgba(p, 0));
-  g.fillStyle = core;
-  g.beginPath();
-  g.arc(0, 0, coreR * 2.4, 0, Math.PI * 2);
-  g.fill();
-
-  // partículas em órbita
-  for (const q of particles) {
-    q.a += q.v * dt * speed;
-    const x3 = Math.cos(q.a) * q.r * R;
-    const y3 = Math.sin(q.a) * q.r * R * Math.cos(q.tilt);
-    const z = Math.sin(q.a) * Math.sin(q.tilt);
-    const rot = q.spin;
-    const x = x3 * Math.cos(rot) - y3 * Math.sin(rot);
-    const y = x3 * Math.sin(rot) + y3 * Math.cos(rot);
-    const depth = (z + 1) / 2;
-    g.fillStyle = rgba(depth > 0.6 ? s : p, 0.15 + depth * 0.55);
-    g.beginPath();
-    g.arc(x, y, q.size * (0.6 + depth * 0.8), 0, Math.PI * 2);
-    g.fill();
-  }
-
-  // rótulos em volta do anel (estado e enlace)
-  g.globalCompositeOperation = 'source-over';
-  g.font = `600 10px Bahnschrift, 'Segoe UI', sans-serif`;
-  g.fillStyle = rgba(p, 0.75);
-  g.textAlign = 'center';
-  const label = STATE_TEXT[mode].toUpperCase().split('').join(' ');
-  g.fillText(label, 0, -R * 1.42 - 20);
-  g.fillStyle = rgba(p, 0.45);
-  g.fillText(`NÚCLEO ${String(Math.round(energy * 100)).padStart(3, '0')}`, 0, R * 1.42 + 28);
-  g.restore();
-}
-
-function polygon(n, r, color, w) {
-  g.strokeStyle = color;
-  g.lineWidth = w;
-  g.beginPath();
-  for (let i = 0; i <= n; i++) {
-    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+  // grãos de areia: cinturão inclinado (os de dentro andam mais rápido) + poeira rente à superfície
+  const ct = Math.cos(BELT_TILT), st = Math.sin(BELT_TILT);
+  const cyw = Math.cos(BELT_YAW), syw = Math.sin(BELT_YAW);
+  const grain = (sz, v) => {
+    if (hidden()) return;
+    const depth = Math.min(1, Math.max(0, (P[2] / 2 + 1) / 2));
+    // passando na frente do planeta: mais forte, para o cinturão "cortar" o disco
+    const over = P[2] > 0 && P[0] * P[0] + P[1] * P[1] < DISC * DISC ? 1.45 : 1;
+    const b = Math.min(1, v * (0.35 + depth * 0.75) * over);
+    const size = sz * px * P[3] * (0.8 + depth * 0.4);
+    const x = P[0] * Rs, y = P[1] * Rs;
+    path[b > 0.82 ? 11 : 6 + Math.min(LV - 1, Math.floor(b * LV))].rect(x - size / 2, y - size / 2, size, size);
+  };
+  for (let i = 0; i < BELT_N; i++) {
+    const a = belt.a[i] + belt.w[i] * orbit;
+    const r = belt.r[i] * push;
     const x = Math.cos(a) * r;
-    const y = Math.sin(a) * r;
-    if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    let z = Math.sin(a) * r;
+    let y = belt.h[i];
+    const y1 = y * ct - z * st;
+    z = y * st + z * ct;
+    y = y1;
+    view(x * cyw + z * syw, y, -x * syw + z * cyw, false);
+    const sx = P[0] * cosRoll - P[1] * sinRoll;
+    P[1] = P[0] * sinRoll + P[1] * cosRoll;
+    P[0] = sx;
+    grain(belt.sz[i], belt.lum[i]);
   }
-  g.stroke();
+  // poeira: gira com o planeta, um pouco atrás dele (a atmosfera arrasta)
+  const c2 = Math.cos(rotY * 0.85), s2 = Math.sin(rotY * 0.85);
+  for (let i = 0; i < HAZE_N; i++) {
+    const hx = haze.xyz[i * 3] * push, hy = haze.xyz[i * 3 + 1] * push, hz = haze.xyz[i * 3 + 2] * push;
+    view(hx * c2 + hz * s2, hy, -hx * s2 + hz * c2, false);
+    grain(haze.sz[i], haze.lum[i] * 0.8);
+  }
+  for (let k = 0; k < 12; k++) { g.fillStyle = rgba(...tones[k]); g.fill(path[k]); }
 }
+
+const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 
 // A linha de áudio: reta em silêncio; com voz, a forma de onda do microfone
 // mais uma onda larga e lenta empurrada pelos graves. Com o ULTRON falando, uma
 // onda sintética na cor secundária, no ritmo das palavras.
 const LINE_PTS = 360;
+const pts = new Float32Array(LINE_PTS);
 let bassPhase = 0;
 
 function drawLine() {
-  const y0 = H * 0.7;
-  const { x0, x1 } = lane;
+  const y0 = hud.lineY;
+  const grow = bootStep(0.2, 1);                 // na abertura a linha cresce do meio para as pontas
+  const x0 = hud.cx + (lane.x0 - hud.cx) * grow;
+  const x1 = hud.cx + (lane.x1 - hud.cx) * grow;
   const len = x1 - x0;
   const { p, s } = colors;
   // teto: a onda nunca encosta no núcleo nem na legenda de baixo
-  const cap = Math.min(H * 0.05, 48);
+  const cap = hud.cap;
   const ampMic = cap * 0.9 * audio.level;
   const ampBass = cap * 0.55 * audio.bass;
   const ampSpeak = cap * 0.7 * speakEnv;
@@ -844,24 +1182,26 @@ function drawLine() {
 
   // trilho e marcas da régua
   g.save();
+  g.globalAlpha = Math.min(1, grow * 1.5);
   g.strokeStyle = rgba(p, 0.18);
   g.lineWidth = 1;
   g.beginPath();
   g.moveTo(x0 - 30, y0);
   g.lineTo(x1 + 30, y0);
   g.stroke();
-  for (let i = 0; i <= 40; i++) {
-    const x = x0 + (i / 40) * len;
-    const tall = i % 5 === 0;
+  for (const tall of [false, true]) {
     g.strokeStyle = rgba(p, tall ? 0.3 : 0.12);
     g.beginPath();
-    g.moveTo(x, y0 + 18);
-    g.lineTo(x, y0 + (tall ? 26 : 22));
+    for (let i = 0; i <= 40; i++) {
+      if ((i % 5 === 0) !== tall) continue;
+      const x = x0 + (i / 40) * len;
+      g.moveTo(x, y0 + 18);
+      g.lineTo(x, y0 + (tall ? 26 : 22));
+    }
     g.stroke();
   }
 
   const time = audio.time;
-  const pts = new Float32Array(LINE_PTS);
   for (let i = 0; i < LINE_PTS; i++) {
     const u = i / (LINE_PTS - 1);
     const env = Math.pow(Math.sin(Math.PI * u), 1.6);       // pontas presas na reta
@@ -878,43 +1218,41 @@ function drawLine() {
   }
 
   const lineColor = speakEnv > audio.level ? s : p;
-  const trace = () => {
-    g.beginPath();
-    for (let i = 0; i < LINE_PTS; i++) {
-      const x = x0 + (i / (LINE_PTS - 1)) * len;
-      if (i === 0) g.moveTo(x, y0 + pts[i]); else g.lineTo(x, y0 + pts[i]);
-    }
-  };
   g.globalCompositeOperation = 'lighter';
+  g.beginPath();
+  g.moveTo(x0, y0 + pts[0]);
+  for (let i = 1; i < LINE_PTS; i++) g.lineTo(x0 + (i / (LINE_PTS - 1)) * len, y0 + pts[i]);
   // brilho largo (mais forte com graves), depois o fio
-  trace();
   g.strokeStyle = rgba(lineColor, 0.12 + audio.bass * 0.25);
   g.lineWidth = 8 + audio.bass * 14;
   g.lineJoin = 'round';
   g.stroke();
-  trace();
   g.strokeStyle = rgba(lineColor, 0.85);
   g.lineWidth = 2;
   g.stroke();
-  trace();
   g.strokeStyle = 'rgba(255, 255, 255, 0.7)';
   g.lineWidth = 0.8;
   g.stroke();
   g.restore();
 }
 
-let legendTick = 0;
-function updateLegend() {
+// Só mexe na página quando o valor muda (escrever o mesmo texto também custa um redesenho).
+const put = (el, key, value) => { if (el[key] !== value) el[key] = value; };
+let legendAt = 0;
+let bassShown = '';
+function updateLegend(now) {
+  const bass = audio.bass.toFixed(3);
+  if (bass !== bassShown) $('bass-fill').style.transform = `scaleX(${bassShown = bass})`;
+  if (now - legendAt < 100) return;      // textos: 10 vezes por segundo
+  legendAt = now;
   const on = vad.speaking;
-  $('bass-fill').style.transform = `scaleX(${audio.bass.toFixed(3)})`;
-  if (++legendTick % 6) return;          // textos: ~10 vezes por segundo
   const db = audio.on ? `${Math.round(audio.bassDb)} dB` : '--';
-  $('bass-db').textContent = db;
-  $('s-bass').textContent = db;
-  $('s-floor').textContent = audio.on ? `${Math.round(vad.floor)} dB` : '--';
+  put($('bass-db'), 'textContent', db);
+  put($('s-bass'), 'textContent', db);
+  put($('s-floor'), 'textContent', audio.on ? `${Math.round(vad.floor)} dB` : '--');
   if (audio.on) {
-    $('s-vad').textContent = on ? 'detectada' : (tts.busy() ? 'pausado (falando)' : 'aguardando');
-    $('s-vad').className = on ? 'ok' : '';
+    put($('s-vad'), 'textContent', on ? 'detectada' : (tts.busy() ? 'pausado (falando)' : 'aguardando'));
+    put($('s-vad'), 'className', on ? 'ok' : '');
   }
 }
 
@@ -966,6 +1304,14 @@ $('ask-form').addEventListener('submit', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if ($('key-dlg').open) return;
+  // na abertura: Esc fecha, qualquer outra tecla pula a animação. (O atalho Ctrl+Alt+U
+  // ainda apertado repete teclas: repetição e teclas de modificação não contam.)
+  if (intro.running) {
+    e.preventDefault();
+    if (e.key === 'Escape') api.close();
+    else if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && e.key !== 'Shift') intro.skip();
+    return;
+  }
   const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
   if (e.key === 'Escape') {
     if (typing && $('ask').value) { $('ask').value = ''; return; }
@@ -1015,10 +1361,27 @@ $('key-form').addEventListener('submit', async (e) => {
 /* =====================================================================
    início
    ===================================================================== */
+const intro = window.ULTRON_INTRO;
 emptyLog();
 syncButtons();
 setStt('aguardando', '');
 refreshStatus();
-if (prefs.mic) startMic(); else { stopMic(); }
+if (!prefs.mic) stopMic();
 requestAnimationFrame(frame);
-setTimeout(() => $('ask').focus({ preventScroll: true }), 50);
+addEventListener('pointerdown', () => { if (intro.running) intro.skip(); });
+
+// o olho abre onde o planeta está, um pouco maior que ele
+function introScene() {
+  readColors();
+  return { cx: hud.cx, cy: hud.cy, r: hud.R * 0.98, p: colors.p, s: colors.s };
+}
+
+intro.play({
+  theme: window.ULTRON_THEME.list.find((th) => th.id === window.ULTRON_THEME.current),
+  scene: introScene,
+  ready: api.shown(),
+  reveal() {
+    covered = false;
+    $('ask').focus({ preventScroll: true });
+  }
+});

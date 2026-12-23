@@ -4,6 +4,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('central', {
+  // a janela nasce escondida e aparece no primeiro quadro pronto: a animação de abertura
+  // só começa depois disso
+  shown: call('central:when-shown'),
   status: call('central:status'),
   setKey: call('central:set-key'),
   reset: call('central:reset'),
@@ -14,6 +17,8 @@ contextBridge.exposeInMainWorld('central', {
   onSystem: (cb) => ipcRenderer.on('central:system', (_e, data) => cb(data)),
   // estado da voz (idle, listening, voice, transcribing, thinking, speaking) para a barra
   voice: (state) => ipcRenderer.send('central:voice', String(state)),
+  // a abertura acabou e o HUD está montado
+  settled: () => ipcRenderer.send('central:settled'),
   close: () => ipcRenderer.send('central:close')
 });
 

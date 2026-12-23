@@ -17,11 +17,12 @@ tick();
 const orb = $('orb');
 const status = $('status');
 let statusTimer = null;
+let restStatus = 'Pronto';     // o que volta depois de um aviso passageiro: "Pronto" ou o que a Central está fazendo
 
 function setStatus(text, ms) {
   status.textContent = text;
   clearTimeout(statusTimer);
-  if (ms) statusTimer = setTimeout(() => (status.textContent = 'Pronto'), ms);
+  if (ms) statusTimer = setTimeout(() => (status.textContent = restStatus), ms);
 }
 
 /* ---- Central ULTRON: o símbolo no centro da barra (ou Ctrl+Alt+U) ---- */
@@ -43,7 +44,8 @@ const VOICE = {
 };
 window.ultron.onVoice((state) => {
   const key = VOICE[state] ? state : 'idle';
-  setStatus(VOICE[key]);
+  restStatus = VOICE[key];
+  setStatus(restStatus);
   centralBtn.dataset.voice = key;
   orb.dataset.state = key === 'thinking' || key === 'transcribing' ? 'busy' : '';
 });
@@ -71,79 +73,149 @@ $('wall-btn').addEventListener('click', async () => {
   if (!ok) setStatus('Sem Wallpaper', 4000);
 });
 
-/* ---- temas: o botão Tema abre um seletor com todos os temas ---- */
-const themeBtn = $('theme-btn');
-const themeMenu = $('theme-menu');
+/* ---- pasta Área de Trabalho ---- */
+$('desk-btn').addEventListener('click', async () => {
+  const ok = await window.ultron.openDesktop().catch(() => false);
+  if (!ok) setStatus('Sem Desktop', 4000);
+});
 
-function buildThemeMenu() {
-  themeMenu.textContent = '';
-  for (const t of window.ULTRON_THEME.list) {
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'theme-item';
-    item.setAttribute('role', 'menuitemradio');
-    item.dataset.themeId = t.id;
-    // o emblema do próprio tema (o mesmo SVG da imagem ao lado do nome), parado
-    const emblem = document.createElement('span');
-    emblem.className = 'theme-item-emblem';
-    emblem.setAttribute('aria-hidden', 'true');
-    emblem.innerHTML = t.emblem;
-    const label = document.createElement('span');
-    label.textContent = t.name;
-    item.append(emblem, label);
-    item.addEventListener('click', () => {
-      window.ULTRON_THEME.set(t.id);
-      closeThemeMenu(true);
-    });
-    themeMenu.append(item);
-  }
-  markTheme();
+/* ---- WhatsApp Desktop ---- */
+$('wa-btn').addEventListener('click', async () => {
+  const ok = await window.ultron.openWhatsApp().catch(() => false);
+  if (!ok) setStatus('Sem WhatsApp', 4000);
+});
+
+/* ---- botões reservados para funções futuras ---- */
+for (const id of ['slot-l-btn', 'slot-r-btn']) {
+  $(id).addEventListener('click', () => setStatus('Em breve', 2500));
 }
+
+/* ---- temas: o botão Tema se abre no lugar e vira a fileira de olhos ----
+   Um olho por tema (themes.js); clicar troca na hora e a fileira fecha. Fecha
+   também com Esc, clicando fora ou trocando de janela. A roda do mouse em cima
+   do botão passa para o próximo tema ou volta ao anterior, sem abrir nada. */
+const themeSwitch = $('theme-switch');
+const themeBtn = $('theme-btn');
+const themeRail = $('theme-rail');
+let themeCloseTimer = null;
+let themeBtnW = 0;      // largura do botão fechado
+let themesOpenedAt = 0;
+
+for (const [i, t] of window.ULTRON_THEME.list.entries()) {
+  const dot = document.createElement('button');
+  dot.type = 'button';
+  dot.className = 'theme-dot';
+  dot.title = t.name;
+  dot.dataset.themeId = t.id;
+  dot.setAttribute('role', 'radio');
+  dot.setAttribute('aria-label', t.name);
+  dot.style.setProperty('--i', i);
+  dot.style.setProperty('--dot', t.bar['--primary']);
+  const eye = document.createElement('span');
+  eye.className = 'eye-dot';
+  eye.setAttribute('aria-hidden', 'true');
+  eye.innerHTML = t.emblem;
+  dot.append(eye);
+  dot.addEventListener('click', (e) => {
+    // a fileira nasce embaixo do mouse: o segundo clique de um clique duplo no botão
+    // Tema cairia num olho sem querer (pelo teclado, detail é 0)
+    if (e.detail > 1 || (e.detail && performance.now() - themesOpenedAt < 300)) return;
+    pickTheme(t);
+    // um instante para ver o traço mudar de olho antes de fechar
+    themeCloseTimer = setTimeout(() => closeThemes(true), 260);
+  });
+  dot.addEventListener('pointerenter', () => setStatus(t.name, 1600));
+  themeRail.append(dot);
+}
+const themeDots = [...themeRail.children];
 
 function markTheme() {
-  for (const item of themeMenu.children) {
-    item.setAttribute('aria-checked', String(item.dataset.themeId === window.ULTRON_THEME.current));
+  for (const d of themeDots) {
+    const on = d.dataset.themeId === window.ULTRON_THEME.current;
+    d.setAttribute('aria-checked', String(on));
+    d.tabIndex = on ? 0 : -1;
   }
 }
 
-function openThemeMenu() {
-  // (a posição, à esquerda do botão e na altura da barra, vem do CSS)
-  themeMenu.hidden = false;
-  themeBtn.setAttribute('aria-expanded', 'true');
-  const sel = themeMenu.querySelector('[aria-checked="true"]') || themeMenu.firstElementChild;
-  if (sel) sel.focus({ preventScroll: true });
+function pickTheme(t) {
+  if (t.id !== window.ULTRON_THEME.current) window.ULTRON_THEME.set(t.id);
+  setStatus(t.name, 1600);
 }
 
-function closeThemeMenu(focusBtn) {
-  if (themeMenu.hidden) return;
-  themeMenu.hidden = true;
+function stepTheme(dir) {
+  const list = window.ULTRON_THEME.list;
+  const i = list.findIndex((t) => t.id === window.ULTRON_THEME.current);
+  pickTheme(list[(i + dir + list.length) % list.length]);
+}
+
+const themesOpen = () => themeSwitch.classList.contains('open');
+
+function openThemes() {
+  clearTimeout(themeCloseTimer);
+  // a largura sai da medida atual do botão para a da fileira (os dois em px, para deslizar)
+  if (!themeSwitch.style.getPropertyValue('--w')) themeBtnW = themeBtn.getBoundingClientRect().width;
+  themeSwitch.style.setProperty('--w', `${themeBtnW}px`);
+  void themeSwitch.offsetWidth;
+  themeSwitch.style.setProperty('--w', `${themeRail.offsetWidth}px`);
+  themeSwitch.classList.add('open');
+  themesOpenedAt = performance.now();
+  themeRail.inert = false;
+  themeBtn.setAttribute('aria-expanded', 'true');
+  const sel = themeDots.find((d) => d.getAttribute('aria-checked') === 'true') || themeDots[0];
+  sel.focus({ preventScroll: true });
+}
+
+function closeThemes(focusBtn) {
+  clearTimeout(themeCloseTimer);
+  if (!themesOpen()) return;
+  themeSwitch.style.setProperty('--w', `${themeBtnW}px`);
+  themeSwitch.classList.remove('open');
+  themeRail.inert = true;
   themeBtn.setAttribute('aria-expanded', 'false');
   if (focusBtn) themeBtn.focus({ preventScroll: true });
 }
 
-themeBtn.addEventListener('click', () => (themeMenu.hidden ? openThemeMenu() : closeThemeMenu()));
-themeMenu.addEventListener('keydown', (e) => {
-  const items = [...themeMenu.children];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') items[(i + 1) % items.length].focus();
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') items[(i - 1 + items.length) % items.length].focus();
-  else return;
+themeBtn.addEventListener('click', openThemes);
+// fechado e parado: a largura volta a ser a natural do botão
+themeSwitch.addEventListener('transitionend', (e) => {
+  if (e.target === themeSwitch && !themesOpen()) themeSwitch.style.removeProperty('--w');
+});
+themeRail.addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
   e.preventDefault();
+  stepTheme(step);
+  themeDots.find((d) => d.tabIndex === 0).focus({ preventScroll: true });
 });
-document.addEventListener('pointerdown', (e) => {
-  if (!themeMenu.contains(e.target) && !themeBtn.contains(e.target)) closeThemeMenu();
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !themeMenu.hidden) closeThemeMenu(true);
-});
-window.addEventListener('blur', () => closeThemeMenu());
+let lastWheel = 0;
+let lastStep = 0;
+let padGesture = false;
+themeSwitch.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (!e.deltaY) return;
+  // Um tema por vez. A roda de um mouse anda em cliques (múltiplos de 120): cada um conta.
+  // O touchpad manda dezenas de eventos num gesto só, com inércia: o gesto inteiro conta
+  // uma vez, e só uma pausa começa outro.
+  const paused = e.timeStamp - lastWheel >= 180;
+  if (paused) padGesture = false;
+  const notch = !padGesture && e.wheelDeltaY % 120 === 0;   // no meio de um gesto um 120 é coincidência
+  if (!notch) padGesture = true;
+  const fresh = notch ? e.timeStamp - lastStep >= 90 : paused;
+  lastWheel = e.timeStamp;
+  if (!fresh) return;
+  lastStep = e.timeStamp;
+  stepTheme(e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+document.addEventListener('pointerdown', (e) => { if (!themeSwitch.contains(e.target)) closeThemes(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeThemes(true); });
+window.addEventListener('blur', () => closeThemes());
 document.addEventListener('ultron:theme', markTheme);
-buildThemeMenu();
+markTheme();
 
 /* ---- símbolo da Central no centro exato da barra ----
    As duas laterais do grid usam o mesmo mínimo (--side): a maior largura de
-   conteúdo entre a esquerda (identidade, Wallpaper, Cofre) e a direita (Painel,
-   Tema, informações adicionais). Com mínimos iguais o grid deixa as duas iguais,
+   conteúdo entre a esquerda (identidade e botões) e a direita (botões e
+   informações adicionais). Com mínimos iguais o grid deixa as duas iguais,
    então o símbolo fica no meio em qualquer largura de tela. Remede quando
    qualquer grupo muda (fonte, tema). */
 const barEl = document.querySelector('.bar');

@@ -38,7 +38,8 @@ function readFlag(buf) {
 
 // Devolve { refresh, remove }. onFullscreen(true|false) avisa quando um app
 // em tela cheia (jogo, vídeo) entra ou sai, para a barra sair da frente.
-function attachAppBar(win, heightDip, { onFullscreen } = {}) {
+// reserve: false só encaixa a janela no topo, sem reservar a faixa no Windows.
+function attachAppBar(win, heightDip, { onFullscreen, reserve = true } = {}) {
   if (!load()) return { refresh() {}, remove() {} };
 
   const hWnd = win.getNativeWindowHandle().readBigUInt64LE(0);
@@ -69,8 +70,12 @@ function attachAppBar(win, heightDip, { onFullscreen } = {}) {
   // Pede a faixa do topo ao Windows (em pixels físicos) e encaixa a janela nela.
   function refresh() {
     if (win.isDestroyed()) return;
-    register();
     const display = screen.getPrimaryDisplay();
+    if (!reserve) {
+      target = { ...display.bounds, height: heightDip };
+      return pin();
+    }
+    register();
     const px = screen.dipToScreenRect(null, display.bounds);
     const h = Math.round(heightDip * display.scaleFactor);
 

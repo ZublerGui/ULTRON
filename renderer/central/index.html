@@ -6,6 +6,7 @@
   <!-- o CSP completo vem no cabeçalho do protocolo ultron:// (central/index.js) -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; media-src 'self' blob: mediastream:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co">
   <title>ULTRON · Central</title>
+  <link rel="stylesheet" href="../themes/emblem.css">
   <link rel="stylesheet" href="central.css">
 </head>
 <body>
@@ -49,41 +50,43 @@
     </div>
   </header>
 
-  <!-- esquerda: três quadros alinhados, mesma largura e mesma distância entre eles -->
+  <!-- esquerda: três quadros alinhados, mesma largura e mesma distância entre eles.
+       Cada linha (nome, valor e a barrinha de uso, quando tem) é um <div>: as
+       linhas se espalham pela altura do quadro, sem sobrar espaço embaixo. -->
   <div class="stack">
     <section class="holo box claude" aria-label="Claude">
       <h2>Claude</h2>
       <dl>
-        <dt>Status</dt><dd id="l-status">--</dd>
-        <dt>Modelo</dt><dd id="l-model">--</dd>
-        <dt>Tokens</dt><dd id="l-tokens">--</dd>
-        <dt>Limite/min</dt><dd id="l-limit">--</dd>
-        <dt>Usuário</dt><dd id="l-user">--</dd>
+        <div><dt>Status</dt><dd id="l-status">--</dd></div>
+        <div><dt>Modelo</dt><dd id="l-model">--</dd></div>
+        <div><dt>Tokens</dt><dd id="l-tokens">--</dd></div>
+        <div><dt>Limite/min</dt><dd id="l-limit">--</dd></div>
+        <div><dt>Usuário</dt><dd id="l-user">--</dd></div>
       </dl>
     </section>
 
     <section class="holo box pc" aria-label="Computador">
       <h2>Computador</h2>
       <dl>
-        <dt>Armazenamento</dt><dd id="c-disk">--</dd><i class="m" id="c-disk-m"><b></b></i>
-        <dt>Memória RAM</dt><dd id="c-ram">--</dd><i class="m" id="c-ram-m"><b></b></i>
-        <dt>CPU</dt><dd id="c-cpu">--</dd><i class="m" id="c-cpu-m"><b></b></i>
-        <dt>GPU</dt><dd id="c-gpu">--</dd><i class="m" id="c-gpu-m"><b></b></i>
-        <dt>Internet</dt><dd id="c-net">--</dd>
-        <dt>Download</dt><dd id="c-down">--</dd>
-        <dt>Upload</dt><dd id="c-up">--</dd>
+        <div><dt>Armazenamento</dt><dd id="c-disk">--</dd><i class="m" id="c-disk-m"><b></b></i></div>
+        <div><dt>Memória RAM</dt><dd id="c-ram">--</dd><i class="m" id="c-ram-m"><b></b></i></div>
+        <div><dt>CPU</dt><dd id="c-cpu">--</dd><i class="m" id="c-cpu-m"><b></b></i></div>
+        <div><dt>GPU</dt><dd id="c-gpu">--</dd><i class="m" id="c-gpu-m"><b></b></i></div>
+        <div><dt>Internet</dt><dd id="c-net">--</dd></div>
+        <div><dt>Download</dt><dd id="c-down">--</dd></div>
+        <div><dt>Upload</dt><dd id="c-up">--</dd></div>
       </dl>
     </section>
 
     <section class="holo box central" aria-label="Central">
       <h2>Central</h2>
       <dl>
-        <dt>Microfone</dt><dd id="s-mic">--</dd>
-        <dt>Voz</dt><dd id="s-vad">--</dd>
-        <dt>Graves</dt><dd id="s-bass">--</dd>
-        <dt>Ruído</dt><dd id="s-floor">--</dd>
-        <dt>Transcrição</dt><dd id="s-stt">--</dd>
-        <dt>Voz do ULTRON</dt><dd id="s-tts">--</dd>
+        <div><dt>Microfone</dt><dd id="s-mic">--</dd></div>
+        <div><dt>Voz</dt><dd id="s-vad">--</dd></div>
+        <div><dt>Graves</dt><dd id="s-bass">--</dd></div>
+        <div><dt>Ruído</dt><dd id="s-floor">--</dd></div>
+        <div><dt>Transcrição</dt><dd id="s-stt">--</dd></div>
+        <div><dt>Voz do ULTRON</dt><dd id="s-tts">--</dd></div>
       </dl>
     </section>
   </div>
@@ -124,6 +127,9 @@
 
   <script src="../themes/themes.js"></script>
   <script src="../themes/theme.js"></script>
+  <!-- a abertura (o olho do tema); vem antes para os shaders já irem compilando -->
+  <script src="intro.js"></script>
+  <script src="planet.js"></script>
   <script src="central.js"></script>
 </body>
 </html>

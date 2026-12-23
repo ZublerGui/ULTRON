@@ -36,8 +36,17 @@ dados isolados, e confere que a barra sobe e responde):
 
     npm run test:e2e
 
-Os screenshots da barra em cada tema (sobre um wallpaper claro e um escuro) ficam em
-`screenshots/`, fora do git (ou na pasta da variável `ULTRON_SHOTS`).
+Os testes não aparecem na tela: eles abrem o app com `--ultron-hidden` (`hidden.js`). Nesse
+modo tudo roda de verdade, no ritmo do monitor, mas as janelas ficam 100% transparentes, sem
+receber mouse nem foco, fora da barra de tarefas e sem som, e o app não reserva o topo da
+tela, não cria ícone na bandeja, não registra o atalho e não mexe no início automático nem na
+área de transferência. Todo teste ou script novo que abra o app deve usar o mesmo argumento.
+
+Por isso os testes rodam ao mesmo tempo; só o da abertura (que mede a fluidez quadro a quadro)
+e o de consumo rodam sozinhos, no fim. Para rodar um só: `npx playwright test themes`.
+
+Os screenshots da barra em cada tema (sobre um wallpaper claro e um escuro) e da abertura
+da Central ficam em `screenshots/`, fora do git (ou na pasta da variável `ULTRON_SHOTS`).
 
 ## Instalar na sua máquina (inicia com o Windows)
 Instale o `ULTRON Setup x.y.z.exe` que aparece em `dist/`. Ele vai para
@@ -74,37 +83,64 @@ só nasce quando você clica, e fecha pelo mesmo botão, pelo X ou pela tecla Es
 Configurações, marcações e tarefas ficam em `%APPDATA%\ULTRON\dashboard.json`.
 Código: `dashboard/` (processo principal) e `renderer/dashboard/` (interface).
 
-## Temas
-Layout da barra: imagem e nome ULTRON na ponta esquerda e, a uma distância fixa do
-nome, **Wallpaper** e **Cofre**; o símbolo da Central no centro exato da barra; à
-direita **Painel** e **Tema** e, à mesma distância, as informações adicionais: hora e
-dia (`SEG, 21 DEZ`, mesma fonte e cor da hora, um pouco menor). CPU e RAM ficam no Painel.
-A distância é a variável `--group-gap` em `renderer/styles.css`.
+## Botões da barra
+Layout: imagem e nome ULTRON na ponta esquerda e, a uma distância fixa do nome,
+**Wallpaper**, **Cofre**, **Desktop** e um **Em breve**; o símbolo da Central no centro
+exato da barra; à direita um **Em breve**, **WhatsApp**, **Painel** e **Tema** e, à
+mesma distância, as informações adicionais: hora e dia (`SEG, 21 DEZ`, mesma fonte e
+cor da hora, um pouco menor). CPU e RAM ficam no Painel.
+A distância nome → botões (e botões → hora) é `--group-gap` e a distância de um botão
+para o outro é `--btn-gap` (25,6 px), ambas em `renderer/styles.css`. Em telas com menos de
+1300 px de largura (já com a escala do Windows) os **Em breve** somem e os botões se juntam,
+para tudo caber com o símbolo no centro.
 
+- **Desktop** abre a pasta `C:\Users\<usuário>\Desktop` no Explorador (se ela não
+  existir, a Área de Trabalho que o Windows usa).
+- **WhatsApp** abre o WhatsApp Desktop (o da Microsoft Store, pelo id do app; se não
+  houver, o instalador antigo ou o protocolo `whatsapp:`). Se não abrir, o status avisa.
+- **Em breve** (borda tracejada, mais apagados): espaços reservados para as próximas
+  funções. Para usar um, troque o ícone, o texto e o `id` em `renderer/index.html` e
+  ligue o clique em `renderer/renderer.js`.
+
+Código: `launchers.js` (Desktop e WhatsApp, só alvos fixos; nada vem do renderer).
+
+## Temas
 O botão **Tema** mostra o emblema do tema ativo (parado; quem gira é a imagem ao lado
-do nome) e abre o seletor: uma fileira de pastilhas, uma por tema, que sai à
-esquerda de Painel/Tema (na altura da barra). Clique no tema para
-trocar; Esc, clicar fora ou trocar de janela fecha o seletor. O tema escolhido fica
-salvo em `%APPDATA%\ULTRON\prefs.json` (chave `theme`) e volta ao reabrir o app.
-Ele vale para a barra inteira e, no Painel e no Cofre, para a imagem, o nome e as
-cores do cabeçalho e do brilho de fundo (o corpo deles continua escuro por causa dos gráficos).
+do nome). Tudo acontece dentro da barra, sem abrir janela nem cobrir a tela:
+- **clique**: o próprio botão se abre e vira a fileira de olhos, um por tema, com um traço
+  aceso embaixo do atual. Clicar num olho troca na hora e a fileira se fecha;
+- **roda do mouse** em cima do botão: passa para o próximo tema ou volta ao anterior;
+- **teclado**: com a fileira aberta, as setas trocam. Esc ou clicar fora fecha.
+
+Código: `renderer/renderer.js` (a fileira se monta a partir da lista de temas). O tema
+escolhido fica salvo em `%APPDATA%\ULTRON\prefs.json` (chave `theme`) e volta ao reabrir o app.
+Ele vale para a barra inteira, para a Central e para o Painel e o Cofre por dentro: cada área
+(clima, linguagens, GitHub, dias de trabalho, ritmo, repositórios, tarefas, calendário) e cada
+número tem um tom diferente da mesma família de cor. O fundo e o texto continuam neutros.
+Não segue o tema o que perderia o sentido: excluir e fechar são vermelhos em todos, a fatia
+"Outros" da rosca é cinza e a foto do GitHub é a sua.
 
 A barra é sempre vidro fumê transparente (o wallpaper aparece atrás) com texto branco
 e halo escuro, legível sobre fundo claro ou escuro. O tema é só uma pitada de cor: o
 nome ULTRON, a imagem e o brilho dela, o fio de luz embaixo, o ícone, a borda, o hover
-e o estado ligado dos botões (Tema, Cofre, Wallpaper, Painel), e o símbolo da Central. A Central inteira (HUD, linha de áudio, painéis) usa as mesmas
+e o estado ligado dos botões (Wallpaper, Cofre, Desktop, WhatsApp, Painel, Tema), e o símbolo da Central. A Central inteira (HUD, linha de áudio, painéis) usa as mesmas
 cores `--primary` e `--secondary` do tema. Temas que vêm com o app:
-- **Sharingan**: 60% preto, 30% vermelho, 10% laranja (imagem escolhida pelo dono, vetorizada
-  em SVG: disco vermelho, pupila vermelha com anel preto, três lâminas pretas e anel fino).
-- **Dharmachakra**: 60% branco, 30% amarelo, 10% azul (roda de oito raios com alças,
-  desenho próprio em SVG).
+- **Sharingan**: vermelho e preto, com detalhes laranja (Mangekyō de três lâminas em gancho,
+  que se encadeiam em volta da pupila; a borda do olho fica inteira).
+- **Dharmachakra**: dourado e preto, com detalhes âmbar (o leme do Mahoraga: roda de oito
+  raios que passam do aro e viram manoplas, sobre uma íris dourada).
+- **Mangekyō**: verde e preto, com detalhes verde-claro (shuriken de quatro lâminas curvas).
+- **Rinnegan**: roxo e preto, com detalhes orquídea (anéis em relevo com seis tomoe).
+
+Todos são desenhos próprios em SVG, com o mesmo tamanho de disco. A regra das cores é a mesma em todos: a cor
+principal, preto e tons vizinhos dela, nada de cor contrastante (o teste confere).
 
 ### Adicionar um tema novo
 Tudo fica em `renderer/themes/themes.js`: cada tema é um objeto da lista
 `ULTRON_THEMES`. Copie um dos que existem para o fim da lista e troque:
 
-1. `id` (minúsculas, números e hífen; é o que fica salvo) e `name` (aparece no seletor).
-2. `emblem`: o SVG da imagem ao lado do nome (também vira o ícone do botão Tema e o da pastilha do tema no seletor), com `viewBox="0 0 32 32"` (desenho em 32×32, centro em 16,16; para ele aparecer maior no mesmo espaço, recorte o `viewBox` em volta do centro, como o Dharmachakra faz). Coloque
+1. `id` (minúsculas, números e hífen; é o que fica salvo) e `name` (aparece no status da barra e na abertura da Central).
+2. `emblem`: o SVG da imagem ao lado do nome (também vira o ícone do botão Tema, o olho da fileira de temas e o da abertura da Central), com `viewBox="0 0 32 32"` (desenho em 32×32, centro em 16,16; o disco dos outros tem raio 15,5). Coloque
    `class="emblem-spin"` no grupo que deve girar (mesma animação e velocidade de
    todos os temas). Use atributos (`fill`, `stroke`...), não `style=""` (o CSP bloqueia),
    e prefixe os `id` internos (`<defs>`) com algo do tema para não colidir.
@@ -114,15 +150,51 @@ Tudo fica em `renderer/themes/themes.js`: cada tema é um objeto da lista
    `--secondary`, `--tint` (brilho fraco atrás da imagem), `--name`, `--glow`,
    `--glow-strong`, `--line`, `--focus`, `--ctl-icon`, `--ctl-border`,
    `--ctl-bg-hover`, `--ctl-border-hover`, `--ctl-on-*` (botão ligado),
-   `--field-border` e `--meter-*`. Não mude o vidro (`--smoke-*`) nem o texto
+   `--field-border` e, se quiser, `--core-accent` (o miolo do símbolo da Central; sem ela
+   vale a `--secondary`) e `--halo` (o brilho do planeta da Central; sem ela, a `--primary`). Não mude o vidro (`--smoke-*`) nem o texto
    (`--text`, `--muted`): eles são iguais em todos os temas para a barra continuar
    transparente e legível.
-4. `panel`: variáveis do Painel e do Cofre (`--theme-glow`, `--theme-glow-strong`,
-   `--theme-name`, `--theme-bg-1`, `--theme-bg-2`, `--theme-line`; base no `:root` de
-   `renderer/dashboard/dashboard.css`).
+4. `panel`: variáveis do Painel e do Cofre (base neutra no `:root` de
+   `renderer/dashboard/dashboard.css`): o cabeçalho e o fundo (`--theme-glow`,
+   `--theme-glow-strong`, `--theme-name`, `--theme-bg-1`, `--theme-bg-2`, `--theme-line`),
+   os oito tons das áreas (`--tone-1` a `--tone-8`: o 1 é a cor principal, o 2 o mais claro, o
+   3 o mais fundo), a escala do mapa de calor (`--heat-1` a `--heat-5`, do escuro ao claro) e
+   a temperatura (`--cold`, `--warm`, `--hot`; a umidade usa o frio). Varie a claridade, não
+   só o matiz, para as áreas se distinguirem.
+5. `intro` (opcional): o jeito do tema na abertura da Central. `arms` é quantos braços o
+   desenho tem, `fx` a força de cada efeito de 0 a 1 (`flame` chamas, `rays` raios, `ripple`
+   ondas, `spiral` espiral) e `spin` como o olho gira (`'whip'` num golpe só, `'evolve'`
+   devagar e depois dispara, `'step'` aos trancos, um braço por vez). `eye` diz como o olho é
+   desenhado: `'flat'` (padrão, para um tema simples) usa o próprio emblema; `'globe'` é um globo ocular 3D com o
+   desenho em relevo e pede `relief` (SVG branco só com o desenho) e, se quiser, `first` (a
+   forma de onde ele nasce); `'wheel'` é o leme modelado em 3D, feito para o Dharmachakra.
 
-Não precisa mexer em mais nada: o seletor se monta sozinho a partir da lista. O primeiro
-tema da lista é o padrão. Rode `npm run dist:win` e `npm run test:e2e`.
+Não precisa mexer em mais nada no app: a fileira do botão Tema se monta sozinha a partir da
+lista. O primeiro tema da lista é o padrão. Para os testes, acrescente as cores do tema em
+`ACCENTS` e o nome em `NAMES` (`tests/themes.spec.js`), o tom em `HUES` e o olho em `EYES`
+(`tests/intro.spec.js`) e a faixa de matiz em `FAMILY` (`tests/panel.spec.js`).
+Depois rode `npm run dist:win` e `npm run test:e2e`.
+
+## Consumo
+
+A barra fica aberta o dia todo, então parada ela quase não gasta: dezenas de MB e a thread da página
+dormindo. Até a 0.3.17 o olho girava por dentro do SVG e o brilho era um `filter` animado; a
+página se redesenhava a cada quadro do monitor, usava quase um núcleo da CPU e a memória subia
+até ~1,2 GB. As regras que mantêm assim (`tests/perf.spec.js` confere):
+
+- **Animação sem fim só com `transform` e `opacity`, e num elemento HTML** (nunca num pedaço
+  de dentro de um SVG, nunca `filter`, `box-shadow` ou `background`): a placa de vídeo gira a
+  imagem pronta sozinha. Para um brilho que respira, duas sombras prontas trocando de opacidade.
+- O olho (`renderer/themes/emblem.css`, usado por todas as janelas): o `theme.js` separa o
+  `emblem` em camadas empilhadas, o fundo, a parte `emblem-spin` e o que vem por cima dela.
+- O que só uma janela usa só roda com ela aberta (CPU e RAM do Painel, sensores da Central).
+- Central: as partículas são desenhadas pela placa de vídeo (`renderer/central/planet.js`,
+  WebGL2; sem ele, `drawPlanet2D` faz o mesmo desenho no processador). Em repouso, num monitor
+  de 120 Hz ou mais, o HUD desenha um quadro sim, outro não; com voz ou resposta, todos.
+  Minimizada ou toda coberta por outra janela ela para de desenhar, mas segue ouvindo.
+- Whisper: com o modelo já baixado, `onnx-slim.js` entrega ao ONNX Runtime só o esqueleto do
+  arquivo e os pesos vão direto para a placa de vídeo (mesmos pesos, mesma transcrição,
+  ~400 MB a menos). Se algo falhar, a Central troca o worker e carrega do jeito normal.
 
 ## Central ULTRON
 O símbolo no centro da barra (um núcleo com anel de seis arcos), o Ctrl+Alt+U ou
@@ -130,9 +202,25 @@ O símbolo no centro da barra (um núcleo com anel de seis arcos), o Ctrl+Alt+U 
 cobre a área útil da tela, sobre um véu escuro (a área de trabalho aparece de leve).
 Fecha pelo símbolo, pelo X, pelo atalho ou pela tecla Esc; o microfone desliga junto.
 
-- **Núcleo**: anéis de segmentos, marcas, varredura, hexágono e partículas em órbita,
-  tudo desenhado em código (canvas, 60 fps). Acelera pensando, pulsa ouvindo e falando.
-  Em volta do núcleo, um anel deformado pelos graves.
+- **Abertura** (3 s, nas cores do tema): duas pálpebras se fecham sobre a área de trabalho,
+  a linha de luz se abre como o olho do tema girando, ele trava com uma onda de choque e o
+  nome ULTRON entra com glitch; aí a câmera mergulha pela pupila, que vira o portal para o
+  HUD: os quadros entram dos lados e a areia se junta no planeta. Cada tema tem a sua
+  energia: chamas (Sharingan), raios e giro aos trancos (Dharmachakra), galáxia em espiral
+  (Mangekyō), ondas (Rinnegan). No Sharingan, no Mangekyō e no Rinnegan o olho é um globo em
+  3D, com íris e pupila fundas, córnea e o desenho em relevo, que nasce de uma forma mais
+  simples e se transforma na hora em que ele trava: três tomoe viram as lâminas, quatro tomoe
+  viram o shuriken, os anéis ganham os seis tomoe (e a íris ondula). No Dharmachakra o leme é uma peça modelada em 3D (laca preta e ouro) que chega
+  inclinada, anda um raio por vez e faz sombra na íris. Qualquer tecla ou clique pula; Esc fecha. Com as animações
+  do Windows desligadas, a Central só aparece.
+- **Núcleo 3D** (WebGL e canvas, tudo em código): o ULTRON como um planeta. Uma esfera de
+  1.400 pontos girando em perspectiva, com luz (lado aceso, lado na sombra e borda acesa
+  pela atmosfera) e malha fina de meridianos e paralelos; a superfície é empurrada pelos
+  graves e ondula quando o ULTRON fala, e uma faixa de varredura percorre as latitudes.
+  Em volta, grãos de areia: um cinturão diagonal de 2.400 grãos (os de dentro orbitam mais
+  rápido) e uma poeira de 900 grãos rente à superfície; o que passa atrás do planeta some
+  atrás dele. Também: brilho do núcleo por dentro, espectro do microfone (80 Hz a 5 kHz)
+  nas laterais e régua de 360°. Pensando, tudo acelera.
 - **Linha de áudio**: uma linha reta embaixo do núcleo, centralizada. Em silêncio fica
   parada; com voz acima do ruído de fundo ela vira a forma de onda do microfone mais uma
   onda larga empurrada pelos **graves (20–250 Hz)**. Embaixo dela, centralizada, a barra
@@ -178,13 +266,21 @@ O build não leva chave nenhuma: cada pessoa coloca a sua.
   `renderer/` com COOP/COEP, assim a página fica isolada e o Whisper usa várias threads).
   A janela tem sessão própria (`persist:central`): só ela pode pedir o microfone, e só áudio.
 - `brain.js`: a conversa com o Claude (histórico, streaming, erros em português).
-- `renderer/central/`: o HUD (`central.js`), o estilo e o worker do Whisper (`stt-worker.js`).
+- `renderer/central/`: o HUD (`central.js`), o planeta em WebGL (`planet.js`), o estilo e o
+  worker do Whisper (`stt-worker.js`, com `onnx-slim.js`).
+- `renderer/central/intro.js` e `intro-worker.js`: a abertura. O desenho é WebGL2 num worker
+  próprio (OffscreenCanvas), com o relógio de quadros dele: não engasga enquanto a página
+  carrega. Antes de começar ele mede a placa de vídeo e baixa a resolução se precisar. O
+  microfone e o Whisper só ligam depois. O roteiro, com os tempos, está no topo do worker.
 - `renderer/central/vendor/`: transformers.js e o ONNX Runtime, copiados do `node_modules`
   por `scripts/vendor-stt.js` (roda sozinho no `npm start` e no build; fica fora do git).
 
 Testes: `tests/central.spec.js` usa um microfone falso (uma pergunta gravada pela voz do
 Windows) e confere o símbolo, o HUD, o detector de voz, a transcrição e o aviso de chave.
-Com `ULTRON_DEV=1` ele roda direto do código, sem build.
+`tests/intro.spec.js` mede os quadros da abertura em cada tema e confere as cores.
+`tests/panel.spec.js` preenche o Painel e o Cofre com dados inventados e confere, em cada tema,
+que tudo está na família de cor dele e que as áreas se distinguem.
+Com `ULTRON_DEV=1` os três rodam direto do código, sem build.
 
 ## Atalhos
 - Ctrl+Alt+U: abre/fecha a Central ULTRON

@@ -3,9 +3,11 @@ const {
   screen, globalShortcut, ipcMain, nativeTheme
 } = require('electron');
 const { openWallpaperEngine } = require('./wallpaper');
+const { openDesktopFolder, openWhatsApp } = require('./launchers');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
+const { HIDDEN } = require('./hidden');     // --ultron-hidden: os testes rodam sem aparecer na tela
 const { attachAppBar } = require('./appbar');
 const { setupDashboard } = require('./dashboard');
 const { setupVault } = require('./vault');
@@ -27,7 +29,6 @@ let appBar = null;
 let dashboard = null;
 let vault = null;
 let central = null;
-let latestStats = { cpu: 0, ram: 0 };
 
 function createWindow() {
   nativeTheme.themeSource = 'dark';
@@ -68,6 +69,7 @@ function createWindow() {
 
   // Reserva o topo da tela só para a barra (como a barra de tarefas faz embaixo).
   appBar = attachAppBar(win, BAR_HEIGHT, {
+    reserve: !HIDDEN,
     // Jogo ou vídeo em tela cheia: a barra sai da frente e volta depois.
     onFullscreen: (full) => full ? win.setAlwaysOnTop(false) : win.setAlwaysOnTop(true, 'screen-saver')
   });
@@ -181,17 +183,18 @@ function cpuTimes() {
   }, { idle: 0, total: 0 });
 }
 
-function startStats() {
-  let prev = cpuTimes();
-  setInterval(() => {
-    const cur = cpuTimes();
-    const idle = cur.idle - prev.idle;
-    const total = cur.total - prev.total;
-    prev = cur;
-    const cpu = total > 0 ? Math.round(100 * (1 - idle / total)) : 0;
-    const ram = Math.round(100 * (1 - os.freemem() / os.totalmem()));
-    latestStats = { cpu, ram };   // o painel lê daqui quando está aberto
-  }, 2000);
+// Mede só quando o Painel pede (a cada 2 s, aberto): a média desde a leitura anterior.
+// Pedidos seguidos (botão Atualizar) repetem o último valor: poucos ms não dão uma média.
+let lastCpu = null;
+let lastStats = null;
+function readStats() {
+  if (lastStats && Date.now() - lastStats.at < 1000) return lastStats;
+  const cur = cpuTimes();
+  const total = lastCpu ? cur.total - lastCpu.total : 0;
+  const cpu = total > 0 ? Math.round(100 * (1 - (cur.idle - lastCpu.idle) / total)) : 0;
+  lastCpu = cur;
+  lastStats = { cpu, ram: Math.round(100 * (1 - os.freemem() / os.totalmem())), at: Date.now() };
+  return lastStats;
 }
 
 function main() {
@@ -202,10 +205,13 @@ function main() {
     createWindow();
     dashboard = setupDashboard({
       icon: ICON,
-      getStats: () => latestStats,
-      onState: (open) => { if (win && !win.isDestroyed()) win.webContents.send('ultron:dashboard', open); }
+      getStats: readStats,
+      onState: (open) => { lastCpu = open ? cpuTimes() : null; lastStats = null; if (win && !win.isDestroyed()) win.webContents.send('ultron:dashboard', open); }
     });
-    ipcMain.handle('ultron:wallpaper', (e) => (win && e.sender === win.webContents) ? openWallpaperEngine() : false);
+    const fromBar = (e) => !!win && e.sender === win.webContents;
+    ipcMain.handle('ultron:wallpaper', (e) => fromBar(e) ? openWallpaperEngine() : false);
+    ipcMain.handle('ultron:open-desktop', (e) => fromBar(e) ? openDesktopFolder() : false);
+    ipcMain.handle('ultron:whatsapp', (e) => fromBar(e) ? openWhatsApp() : false);
     ipcMain.on('ultron:dashboard-toggle', (e) => { if (win && e.sender === win.webContents) dashboard.toggle(); });
     vault = setupVault({
       icon: ICON,
@@ -219,8 +225,8 @@ function main() {
       onVoice: (state) => toBar('ultron:voice', state)   // Ouvindo/Pensando/Falando no status da barra
     });
     ipcMain.on('ultron:central-toggle', (e) => { if (win && e.sender === win.webContents) central.toggle(); });
+    if (HIDDEN) return;            // daqui para baixo tudo aparece ou mexe no Windows
     createTray();
-    startStats();
     setupAutostart();
     globalShortcut.register(SHORTCUT, () => central.toggle());
   });

@@ -13,30 +13,14 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { endlessAnimations } = require('./perf');
 
 const ROOT = path.join(__dirname, '..');
 const EXE = path.join(ROOT, 'dist', 'win-unpacked', 'ULTRON.exe');
-const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const SHOTS = process.env.ULTRON_SHOTS || path.join(ROOT, 'screenshots');
 const DATA = path.join(os.tmpdir(), 'ultron-e2e-central');
 const WAV = path.join(os.tmpdir(), 'ultron-e2e-fala.wav');
 const DEV = !!process.env.ULTRON_DEV;
-
-function readRunEntry() {
-  try {
-    const out = execFileSync('reg', ['query', RUN_KEY, '/v', 'ULTRON'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const m = out.match(/ULTRON\s+REG_SZ\s+(.*)/);
-    return m ? m[1].trim() : null;
-  } catch { return null; }
-}
-
-function restoreRunEntry(value) {
-  if (value === null) {
-    try { execFileSync('reg', ['delete', RUN_KEY, '/v', 'ULTRON', '/f'], { stdio: 'ignore' }); } catch {}
-  } else {
-    execFileSync('reg', ['add', RUN_KEY, '/v', 'ULTRON', '/t', 'REG_SZ', '/d', value, '/f'], { stdio: 'ignore' });
-  }
-}
 
 // "Olá Ultron, qual é a capital da França?" na voz Maria (pt-BR) do Windows,
 // com silêncio antes e depois, a 48 kHz: vira o microfone do teste.
@@ -54,7 +38,7 @@ function makeSpeech() {
     $pb.AppendText('Olá Ultron, qual é a capital da França?')
     $pb.AppendBreak([TimeSpan]::FromSeconds(4))
     $s.Speak($pb); $s.Dispose()`;
-  execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], { stdio: 'ignore' });
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', ps], { stdio: 'ignore', windowsHide: true });
 }
 
 const rect = (page, sel) => page.locator(sel).evaluate((el) => {
@@ -69,13 +53,17 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
   if (!DEV) expect(fs.existsSync(EXE), `rode "npm run dist:win" antes (faltando ${EXE})`).toBe(true);
   makeSpeech();
 
+  // os dois arquivos do modelo (82 e 124 MB) já baixados por uma execução anterior?
+  const store = path.join(DATA, 'Partitions', 'central', 'Service Worker', 'CacheStorage');
+  const cached = fs.existsSync(store) && fs.readdirSync(store, { recursive: true })
+    .filter((f) => fs.statSync(path.join(store, f)).size > 80e6).length >= 2;
   fs.mkdirSync(DATA, { recursive: true });
   fs.rmSync(path.join(DATA, 'claude.json'), { force: true });     // sem chave salva
-  const savedRun = readRunEntry();
   const env = { ...process.env };
   delete env.ANTHROPIC_API_KEY;
   delete env.ANTHROPIC_AUTH_TOKEN;
   const args = [
+    '--ultron-hidden',                  // nada aparece na tela (hidden.js)
     `--user-data-dir=${DATA}`,
     '--use-fake-device-for-media-stream',
     `--use-file-for-fake-audio-capture=${WAV}`
@@ -99,9 +87,9 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
       expect(b.width).toBeLessThanOrEqual(32);
       expect(b.top).toBeGreaterThanOrEqual(0);
       expect(b.bottom).toBeLessThanOrEqual(36);
-      // Wallpaper e Cofre à esquerda dele, Painel e Tema à direita
-      expect((await rect(bar, '#vault-btn')).right).toBeLessThan(b.left);
-      expect((await rect(bar, '#dash-btn')).left).toBeGreaterThan(b.right);
+      // os botões da esquerda antes dele, os da direita depois
+      expect((await rect(bar, '#slot-l-btn')).right).toBeLessThan(b.left);
+      expect((await rect(bar, '#slot-r-btn')).left).toBeGreaterThan(b.right);
     }
 
     /* ---- abre a Central ---- */
@@ -111,6 +99,12 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
     // a página vem do protocolo próprio, isolada (Whisper com várias threads)
     expect(hud.url()).toBe('ultron://app/central/index.html');
     expect(await hud.evaluate(() => crossOriginIsolated)).toBe(true);
+    // espera a animação de abertura (tests/intro.spec.js cuida dela)
+    await expect(hud.locator('html')).toHaveAttribute('data-intro', 'done', { timeout: 15_000 });
+    // sem voz no teste (não falar pelos alto-falantes de quem roda)
+    // (a pasta de dados é reaproveitada: as preferências da execução anterior ficam salvas)
+    if (await hud.locator('#tts-btn').getAttribute('aria-pressed') === 'true') await hud.locator('#tts-btn').click();
+    await expect(hud.locator('#tts-btn')).toHaveAttribute('aria-pressed', 'false');
     // não repete o que só o Painel mostra: nada de clima, GitHub, agenda
     const text = await hud.locator('body').innerText();
     expect(text).not.toMatch(/clima|github|calend/i);
@@ -141,6 +135,8 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
       expect(boxes[1].top - boxes[0].bottom).toBeCloseTo(boxes[2].top - boxes[1].bottom, 0);
       expect(boxes[1].top - boxes[0].bottom).toBeGreaterThan(8);
       expect(boxes[0].top).toBeCloseTo(log.top, 0);
+      // 10% mais largos que os 300 px de antes
+      expect(boxes[0].right - boxes[0].left).toBeCloseTo(330, 0);
       expect(boxes[2].bottom).toBeCloseTo(log.bottom, 0);
       // a Transcrição também é um quadro fechado
       expect(await hud.locator('.log').evaluate((el) => getComputedStyle(el).clipPath)).toBe('none');
@@ -148,6 +144,22 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
       for (const sel of ['.claude', '.pc', '.central']) {
         const over = await hud.locator(`.stack .${sel.slice(1)}`).evaluate((el) => el.scrollHeight - el.clientHeight);
         expect(over, `conteúdo cabe em ${sel}`).toBeLessThanOrEqual(1);
+      }
+      // quadros preenchidos: a última linha rente ao fundo (só o padding embaixo)
+      // e as linhas igualmente espaçadas do título até lá
+      for (const sel of ['.claude', '.pc', '.central']) {
+        const f = await hud.locator(`.stack ${sel}`).evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const c = getComputedStyle(el);
+          const inner = box.bottom - parseFloat(c.paddingBottom) - parseFloat(c.borderBottomWidth);
+          const rows = [...el.querySelectorAll('dl > div')].map((d) => d.getBoundingClientRect());
+          const gaps = rows.slice(1).map((r, i) => r.top - rows[i].bottom);
+          return { rows: rows.length, empty: inner - rows[rows.length - 1].bottom, gaps };
+        });
+        expect(f.rows, sel).toBeGreaterThanOrEqual(5);
+        expect(Math.abs(f.empty), `espaço vazio embaixo em ${sel}`).toBeLessThanOrEqual(1);
+        for (const g of f.gaps) expect(Math.abs(g - f.gaps[0]), `linhas igualmente espaçadas em ${sel}: ${f.gaps}`).toBeLessThanOrEqual(1);
+        expect(f.gaps[0]).toBeGreaterThanOrEqual(5);
       }
     }
     // quadro Claude
@@ -175,27 +187,38 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
     await expect(hud.locator('.bass-meter > span')).toHaveText('GRAVES');
     {
       const bar = await rect(hud, '.bass-meter b');
-      // a linha e a barra ficam no centro da tela, embaixo do núcleo
-      const mid = await hud.evaluate(() => innerWidth / 2);
-      expect(Math.abs((bar.left + bar.right) / 2 - mid), 'barra dos graves no centro').toBeLessThan(1.5);
+      // a linha, a barra e o campo de digitar ficam no meio entre os quadros e a
+      // Transcrição, embaixo do núcleo
+      const mid = ((await rect(hud, '.stack')).right + (await rect(hud, '.log')).left) / 2;
+      expect(Math.abs((bar.left + bar.right) / 2 - mid), 'barra dos graves no meio').toBeLessThan(1.5);
+      const ask = await rect(hud, '.ask');
+      expect(Math.abs((ask.left + ask.right) / 2 - mid), 'campo de digitar no meio').toBeLessThan(1.5);
     }
     // o tema da barra pinta o HUD
     expect(await hud.evaluate(() => document.documentElement.dataset.theme)).toBe(await bar.evaluate(() => document.documentElement.dataset.theme));
 
     // o HUD está sendo desenhado (pixels acesos no núcleo e na linha)
+    // (a linha fica 46 px acima da legenda dos graves; o núcleo, entre o topo e ela)
     const lit = await hud.evaluate(() => {
       const c = document.getElementById('hud');
+      const stack = document.querySelector('.stack').getBoundingClientRect();
+      const log = document.querySelector('.log').getBoundingClientRect();
+      const fx = (stack.right + log.left) / 2 / innerWidth;
       const g = c.getContext('2d');
-      const at = (fx, fy) => { const d = g.getImageData(Math.round(c.width * fx), Math.round(c.height * fy), 1, 1).data; return d[3]; };
-      return { core: at(0.5, 0.4), line: at(0.5, 0.7) };
+      const k = c.height / innerHeight;
+      const lineY = document.getElementById('line-legend').getBoundingClientRect().top - 46;
+      const at = (fx, y) => { const d = g.getImageData(Math.round(c.width * fx), Math.round(y * k), 1, 1).data; return d[3]; };
+      // o planeta: o centro do núcleo é o ponto mais claro da coluna do meio acima da linha
+      let core = 0;
+      for (let y = 80; y < lineY - 60; y += 4) core = Math.max(core, at(fx, y));
+      return { core, line: at(fx, lineY), lineY, h: innerHeight };
     });
     expect(lit.core).toBeGreaterThan(0);
     expect(lit.line).toBeGreaterThan(0);
+    // a linha desce para abrir espaço para o núcleo maior, sem chegar no campo de digitar
+    expect(lit.lineY).toBeGreaterThanOrEqual(lit.h * 0.7 - 1);
+    expect(lit.lineY + 46 + 12).toBeLessThan((await rect(hud, '.ask')).top);
 
-    // sem voz no teste (não falar pelos alto-falantes de quem roda)
-    // (a pasta de dados é reaproveitada: as preferências da execução anterior ficam salvas)
-    if (await hud.locator('#tts-btn').getAttribute('aria-pressed') === 'true') await hud.locator('#tts-btn').click();
-    await expect(hud.locator('#tts-btn')).toHaveAttribute('aria-pressed', 'false');
     if (await hud.locator('#mic-btn').getAttribute('aria-pressed') === 'false') await hud.locator('#mic-btn').click();
     await expect(hud.locator('#mic-btn')).toHaveAttribute('aria-pressed', 'true');
 
@@ -242,6 +265,36 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
     fs.mkdirSync(SHOTS, { recursive: true });
     await hud.screenshot({ path: path.join(SHOTS, 'central.png') });
 
+    /* ---- consumo ---- */
+    expect((await endlessAnimations(hud)).slow, 'animações que redesenham a página').toEqual([]);
+    // as partículas são da placa de vídeo, e o Whisper já baixado carrega pela versão econômica
+    expect(await hud.evaluate(() => !!planet), 'planeta em WebGL').toBe(true);
+    if (cached) await expect(hud.locator('#s-stt')).toHaveAttribute('data-light', 'true');
+
+    // minimizada (ou coberta por outra janela) ela para de desenhar, mas continua ouvindo
+    await hud.evaluate(() => {
+      window.drawn = 0;
+      const draw = drawCore;
+      drawCore = (dt) => { window.drawn++; draw(dt); };
+    });
+    const drawnIn = async (ms) => {
+      const a = await hud.evaluate(() => window.drawn);
+      await new Promise((r) => setTimeout(r, ms));
+      return await hud.evaluate(() => window.drawn) - a;
+    };
+    const central = (fn) => app.evaluate(({ BrowserWindow }, f) => {
+      BrowserWindow.getAllWindows().find((w) => w.getTitle() === 'ULTRON · Central')[f]();
+    }, fn);
+    expect(await drawnIn(1000), 'quadros por segundo à vista').toBeGreaterThan(20);
+    await central('minimize');
+    await new Promise((r) => setTimeout(r, 1000));
+    const heardBefore = await hud.locator('#log li.you.voice').count();
+    expect(await drawnIn(2000), 'quadros com a Central minimizada (o Chromium deixa ~1 por segundo)').toBeLessThanOrEqual(5);
+    await expect.poll(() => hud.locator('#log li.you.voice').count(), { message: 'ouve minimizada', timeout: 60_000 }).toBeGreaterThan(heardBefore);
+    expect(await drawnIn(1000), 'quadros com a Central minimizada, ouvindo').toBeLessThanOrEqual(5);
+    await central('restore');
+    await expect.poll(() => drawnIn(500), { message: 'volta a desenhar' }).toBeGreaterThan(10);
+
     /* ---- Esc fecha ---- */
     await hud.locator('#ask').blur();
     // (a janela fecha no meio do próprio comando)
@@ -249,6 +302,5 @@ test('símbolo da Central na barra, HUD com linha de áudio, voz transcrita pelo
     await expect(btn).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });
   } finally {
     await app.close().catch(() => {});
-    restoreRunEntry(savedRun);
   }
 });

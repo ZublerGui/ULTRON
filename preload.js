@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('ultron', {
   onCentral: (cb) => ipcRenderer.on('ultron:central', (_e, open) => cb(open)),
   onVoice: (cb) => ipcRenderer.on('ultron:voice', (_e, state) => cb(state)),
   openWallpaper: () => ipcRenderer.invoke('ultron:wallpaper'),
+  openDesktop: () => ipcRenderer.invoke('ultron:open-desktop'),
+  openWhatsApp: () => ipcRenderer.invoke('ultron:whatsapp'),
   toggleDashboard: () => ipcRenderer.send('ultron:dashboard-toggle'),
   onDashboard: (cb) => ipcRenderer.on('ultron:dashboard', (_e, open) => cb(open)),
   toggleVault: () => ipcRenderer.send('ultron:vault-toggle'),

@@ -10,7 +10,7 @@
 
 /* ---------- bloqueado ---------- */
 .c-lock {
-  --accent: var(--amber);
+  --accent: var(--tone-1);
   align-self: center;
   justify-self: center;
   width: min(420px, 100%);
@@ -28,8 +28,8 @@
   grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
   padding: 1px;
 }
-.c-list   { --accent: var(--amber); }
-.c-detail { --accent: var(--violet); }
+.c-list   { --accent: var(--tone-1); }
+.c-detail { --accent: var(--tone-5); }
 
 .entry { cursor: pointer; min-height: 44px; }
 .entry .e-ico {
@@ -39,8 +39,8 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: color-mix(in srgb, var(--accent) 80%, white);
+  background: color-mix(in srgb, var(--wash) 26%, transparent);
+  color: color-mix(in srgb, var(--accent) 60%, white);
   font: 600 12px/1 var(--font-num);
 }
 .entry .e-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -49,7 +49,7 @@
 .entry .e-txt span { font-size: 11px; color: var(--faint); }
 .entry.sel {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  background: color-mix(in srgb, var(--wash) 20%, transparent);
 }
 
 /* detalhe */
@@ -93,13 +93,13 @@
 .editor .form-error { margin: 0; }
 
 .btn.danger {
-  background: linear-gradient(180deg, #ff5a64, var(--crimson));
-  border-color: var(--red);
+  background: linear-gradient(180deg, #ff5a64, var(--danger-deep));
+  border-color: var(--danger);
   color: #fff;
   font-weight: 600;
 }
-.btn.danger:hover { background: var(--red); }
-.icon-btn.on { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.btn.danger:hover { background: var(--danger); }
+.icon-btn.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 
 .confirm-text { margin: 0 0 8px; color: var(--muted); line-height: 1.5; }
 
