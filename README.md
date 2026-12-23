@@ -1,4 +1,71 @@
-# ULTRON (barra no topo do Windows)
+# ULTRON
+
+Uma barra de vidro no topo do Windows que junta assistente de voz com o Claude, painel do GitHub
+e do clima, cofre de senhas e atalhos, tudo a um clique.
+
+![Central ULTRON aberta sob a barra: um planeta de partículas vermelhas no centro, medidores do Claude e do computador à esquerda e uma conversa sobre Marte à direita](docs/prints/central.webp)
+
+*Todos os prints usam dados inventados.*
+
+## O que ele faz
+
+### Barra sempre no topo
+Fica fixa no alto da tela, e as janelas maximizadas se encaixam embaixo dela. Mostra a hora e o dia,
+abre o Wallpaper Engine, a pasta da Área de Trabalho e o WhatsApp, e leva ao Cofre, ao Painel e à
+Central (o símbolo do meio). Os botões "Em breve" são espaços reservados para funções futuras.
+
+![A barra do ULTRON no topo de uma área de trabalho e, embaixo, os dois lados dela ampliados: Wallpaper, Cofre, Desktop, símbolo da Central, WhatsApp, Painel, Tema, hora e data](docs/prints/barra.webp)
+
+### Central: converse com o Claude por voz ou texto
+A tela do print lá de cima. Você fala, o Whisper transcreve no próprio computador e o Claude responde
+em texto e em voz alta. Ela também mostra o uso de CPU, GPU, memória, disco e internet. Precisa de
+uma chave da API da Anthropic, que cada pessoa coloca a sua.
+
+Ela abre com uma animação que muda conforme o tema:
+
+![Animação de abertura da Central: uma linha de luz vira um olho vermelho, o nome ULTRON aparece e a câmera entra pela pupila até a Central](docs/prints/abertura.webp)
+
+### Painel: GitHub, clima e agenda
+Reúne commits, horas estimadas, linguagens, ritmo de trabalho e repositórios do seu GitHub, a
+previsão do tempo da sua cidade, calendário, tarefas e o uso do computador.
+
+![Painel em verde com clima, gráfico de linguagens, números do GitHub, mapa de dias de trabalho, ritmo por horário, repositórios, tarefas e calendário](docs/prints/painel.webp)
+
+### Cofre de senhas
+Guarda usuários, senhas, links e notas em um arquivo criptografado no seu computador, aberto só com
+a senha mestra. As senhas ficam escondidas até você pedir para ver ou copiar.
+
+![Cofre em dourado com cinco entradas fictícias à esquerda e, à direita, os campos de uma delas com a senha mascarada](docs/prints/cofre.webp)
+
+### Quatro temas
+Sharingan, Dharmachakra, Mangekyō e Rinnegan. O botão Tema se abre na própria barra e a cor muda na
+hora em todas as telas.
+
+![A barra nos quatro temas, vermelho, dourado, verde e roxo, com o botão Tema aberto mostrando um olho para cada um](docs/prints/temas.webp)
+
+## Como instalar
+
+Funciona no Windows 10 e 11 de 64 bits. Ainda não há instalador pronto para baixar aqui: você gera o
+seu, com o [Node.js](https://nodejs.org) e o Git instalados.
+
+    git clone https://github.com/ZublerGui/ULTRON.git
+    cd ULTRON
+    npm install
+    npm run dist:win
+
+Depois abra o `ULTRON Setup x.y.z.exe` que aparece na pasta `dist/`. Ele instala só para o seu usuário,
+sem pedir administrador, e passa a iniciar com o Windows (dá para desligar no ícone da bandeja).
+O executável não é assinado, então o Windows pode avisar na primeira vez: clique em
+**Mais informações → Executar assim mesmo**.
+
+Tudo abre sem configurar nada. Para usar cada parte por completo:
+- **Clima**: escolha a cidade nas configurações do Painel.
+- **GitHub**: informe seu usuário no mesmo lugar; um token somente leitura, opcional, inclui os repositórios privados.
+- **Central**: cole sua chave da Anthropic no botão **Claude**.
+
+---
+
+# Detalhes técnicos
 
 Protótipo de assistente: barra de vidro fixa no topo da tela, inicia com o Windows.
 Stack: Electron + HTML/CSS/JS puro.
@@ -47,6 +114,12 @@ e o de consumo rodam sozinhos, no fim. Para rodar um só: `npx playwright test t
 
 Os screenshots da barra em cada tema (sobre um wallpaper claro e um escuro) e da abertura
 da Central ficam em `screenshots/`, fora do git (ou na pasta da variável `ULTRON_SHOTS`).
+
+Os prints deste README ficam em `docs/prints/` e são refeitos por `scripts/prints.js`, a partir do
+executável de `dist/win-unpacked`, também invisível, com pasta de dados temporária e dados inventados:
+
+    npm run prints                  # todos
+    npm run prints -- cofre temas   # só alguns
 
 ## Instalar na sua máquina (inicia com o Windows)
 Instale o `ULTRON Setup x.y.z.exe` que aparece em `dist/`. Ele vai para

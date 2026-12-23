@@ -8,9 +8,11 @@
     "build": "node scripts/vendor-stt.js && electron-builder --win --x64",
     "dist:win": "node scripts/clean-dist.js && node scripts/vendor-stt.js && electron-builder --win --x64",
     "release": "npm version patch --no-git-tag-version && npm run dist:win",
-    "test:e2e": "playwright test themes central vault packaged panel --workers=3 && playwright test intro perf"
+    "test:e2e": "playwright test themes central vault packaged panel --workers=3 && playwright test intro perf",
+    "prints": "node scripts/prints.js"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@playwright/test": "^1.66.0",
     "electron": "^33.0.0",
     "electron-builder": "^25.1.8",
